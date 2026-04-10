@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>День 4 — DevTools + Postman</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Unbounded:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0c10;
+    --surface:  #111318;
+    --border:   #1e2330;
+    --accent:   #ff6b35;
+    --accent2:  #00d4aa;
+    --accent3:  #7b61ff;
+    --muted:    #4a5568;
+    --text:     #e2e8f0;
+    --text-dim: #718096;
+    --green:    #48bb78;
+    --red:      #fc8181;
+    --yellow:   #f6e05e;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-snap-type:y mandatory; overflow-y:scroll; scroll-behavior:smooth; scrollbar-width:none; }
+  html::-webkit-scrollbar { display:none; }
+  body { background:var(--bg); color:var(--text); font-family:'JetBrains Mono',monospace; cursor:none; }
+
+  .cursor { position:fixed; width:12px; height:12px; background:var(--accent); border-radius:50%; pointer-events:none; z-index:9999; mix-blend-mode:screen; transition:transform .1s; }
+  .cursor-ring { position:fixed; width:36px; height:36px; border:1px solid var(--accent); border-radius:50%; pointer-events:none; z-index:9998; opacity:.5; transition:all .15s ease; }
+
+  .slide { scroll-snap-align:start; scroll-snap-stop:always; min-height:100vh; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; padding:60px 80px; }
+  .slide::before { content:''; position:absolute; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; }
+  .slide > * { position:relative; z-index:1; }
+
+  .slide-num { position:absolute; bottom:32px; right:40px; font-size:11px; color:var(--muted); letter-spacing:.2em; }
+
+  #progress { position:fixed; left:0; top:0; width:3px; height:0%; background:linear-gradient(180deg,var(--accent),var(--accent2)); z-index:1000; transition:height .3s ease; }
+  #nav-dots { position:fixed; right:20px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:1000; }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--muted); cursor:pointer; transition:all .3s; }
+  .dot.active { background:var(--accent); height:20px; border-radius:3px; }
+
+  .section-label { font-size:10px; letter-spacing:.4em; color:var(--accent); text-transform:uppercase; margin-bottom:40px; }
+
+  /* ── TITLE ── */
+  .slide-title { background:var(--bg); flex-direction:column; text-align:center; }
+  .slide-title .day-label { font-size:11px; letter-spacing:.4em; color:var(--accent); text-transform:uppercase; margin-bottom:32px; display:flex; align-items:center; gap:12px; justify-content:center; }
+  .slide-title .day-label::before,.slide-title .day-label::after { content:''; width:40px; height:1px; background:var(--accent); }
+  .slide-title h1 { font-family:'Unbounded',sans-serif; font-size:clamp(40px,6vw,88px); font-weight:900; line-height:1.05; letter-spacing:-.02em; }
+  .slide-title h1 .line1 { color:var(--text); }
+  .slide-title h1 .line2 { color:var(--accent); }
+  .slide-title h1 .line3 { color:transparent; -webkit-text-stroke:1px var(--accent2); }
+  .slide-title .subtitle { margin-top:32px; font-size:14px; color:var(--text-dim); letter-spacing:.05em; }
+  .grid-bg { position:absolute; inset:0; background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px); background-size:60px 60px; opacity:.4; }
+  .orb { position:absolute; border-radius:50%; filter:blur(80px); pointer-events:none; }
+  .orb-1 { width:400px; height:400px; background:rgba(255,107,53,.12); top:-100px; right:-100px; }
+  .orb-2 { width:300px; height:300px; background:rgba(0,212,170,.08); bottom:-50px; left:-50px; }
+
+  /* ── AGENDA ── */
+  .agenda-wrap { width:100%; max-width:1000px; margin:0 auto; }
+  .agenda-list { list-style:none; display:flex; flex-direction:column; gap:2px; }
+  .agenda-item { display:grid; grid-template-columns:60px 1fr; align-items:center; padding:20px 24px; border:1px solid var(--border); background:var(--surface); transition:all .2s; cursor:default; gap:24px; }
+  .agenda-item:hover { border-color:var(--accent); background:#161922; }
+  .agenda-item .num { font-family:'Unbounded',sans-serif; font-size:11px; color:var(--accent); font-weight:700; }
+  .agenda-item .title { font-size:15px; color:var(--text); font-weight:600; }
+  .agenda-item .title small { display:block; font-size:11px; color:var(--text-dim); font-weight:400; margin-top:2px; }
+  .agenda-item .time { font-size:11px; color:var(--accent2); text-align:right; }
+
+  /* ── BRIDGE ── */
+  .bridge-wrap { width:100%; max-width:1000px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
+  .bridge-col h2 { font-family:'Unbounded',sans-serif; font-size:26px; font-weight:700; margin-bottom:28px; line-height:1.2; }
+  .bridge-col h2 span { color:var(--accent); }
+  .check-list { list-style:none; display:flex; flex-direction:column; gap:12px; }
+  .check-list li { display:flex; align-items:flex-start; gap:12px; font-size:13px; color:var(--text-dim); line-height:1.5; }
+  .check-list li .ico { color:var(--accent2); flex-shrink:0; }
+  .check-list li .ico.arrow { color:var(--accent); }
+  .insight-box { background:rgba(255,107,53,.06); border:1px solid rgba(255,107,53,.3); padding:20px 24px; margin-top:24px; }
+  .insight-box .label { font-size:10px; letter-spacing:.3em; color:var(--accent); margin-bottom:8px; }
+  .insight-box p { font-size:13px; line-height:1.6; color:var(--text); }
+
+  /* ── DEVTOOLS ── */
+  .devtools-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .devtools-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:8px; }
+  .devtools-wrap h2 span { color:var(--accent2); }
+  .devtools-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .devtools-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .network-window { background:#1e1e2e; border:1px solid #2d2d44; border-radius:8px; overflow:hidden; font-size:12px; }
+  .nt-bar { background:#16162a; padding:10px 16px; display:flex; align-items:center; gap:8px; border-bottom:1px solid #2d2d44; }
+  .nt-dot { width:10px; height:10px; border-radius:50%; }
+  .nt-dot.r { background:#ff5f57; } .nt-dot.y { background:#febc2e; } .nt-dot.g { background:#28c840; }
+  .nt-bar .title-bar { margin-left:8px; color:#6b6b8a; font-size:11px; }
+  .nt-filters { display:flex; gap:0; border-bottom:1px solid #2d2d44; background:#18182c; }
+  .nt-filter { padding:6px 12px; font-size:10px; color:#6b6b8a; border-right:1px solid #2d2d44; cursor:pointer; }
+  .nt-filter.active { color:var(--accent2); }
+  .nt-table-head { display:grid; grid-template-columns:2fr 60px 60px 80px; padding:6px 12px; font-size:10px; color:#6b6b8a; border-bottom:1px solid #2d2d44; background:#14142a; gap:8px; }
+  .nt-row { display:grid; grid-template-columns:2fr 60px 60px 80px; padding:8px 12px; font-size:11px; border-bottom:1px solid #1a1a2e; gap:8px; cursor:pointer; transition:background .15s; align-items:center; }
+  .nt-row:hover { background:#1a1a2e; }
+  .nt-row .name { color:var(--accent2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nt-row .method-tag { font-size:9px; font-weight:700; padding:2px 5px; border-radius:2px; text-align:center; }
+  .tag-get { background:rgba(0,212,170,.15); color:var(--accent2); }
+  .tag-post { background:rgba(72,187,120,.15); color:var(--green); }
+  .tag-patch { background:rgba(255,107,53,.15); color:var(--accent); }
+  .tag-delete { background:rgba(252,129,129,.15); color:var(--red); }
+  .nt-row .status { font-weight:700; }
+  .s200c { color:var(--accent2); } .s201c { color:var(--green); } .s401c { color:var(--accent); } .s404c { color:var(--red); }
+  .nt-row .type { color:var(--muted); font-size:10px; }
+  .devtools-tips { display:flex; flex-direction:column; gap:12px; }
+  .tip-card { background:var(--surface); border:1px solid var(--border); padding:16px 20px; }
+  .tip-card .tip-title { font-size:11px; font-weight:700; color:var(--accent); margin-bottom:6px; }
+  .tip-card p { font-size:12px; color:var(--text-dim); line-height:1.5; }
+  .tip-card code { color:var(--accent2); background:rgba(0,212,170,.08); padding:1px 5px; border-radius:3px; }
+  .screenshot-placeholder { background:var(--surface); border:1px dashed #2d2d44; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:24px; color:var(--muted); font-size:11px; text-align:center; min-height:140px; }
+  .screenshot-placeholder .ph-icon { font-size:28px; opacity:.5; }
+  .screenshot-img { width:100%; border-radius:6px; border:1px solid #2d2d44; display:block; object-fit:cover; }
+
+  /* ── API BASICS ── */
+  .api-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .api-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:36px; }
+  .api-wrap h2 span { color:var(--accent2); }
+  .methods-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:32px; }
+  .method-card { background:var(--surface); border:1px solid var(--border); padding:16px 12px; text-align:center; transition:transform .2s; }
+  .method-card:hover { transform:translateY(-4px); }
+  .method-card .method { font-size:16px; font-weight:700; margin-bottom:6px; }
+  .method-card .mc-url { font-size:10px; color:var(--muted); margin-bottom:4px; }
+  .method-card .desc { font-size:10px; color:var(--text-dim); }
+  .method-card.get .method { color:var(--accent2); }
+  .method-card.post .method { color:var(--green); }
+  .method-card.put .method { color:var(--yellow); }
+  .method-card.patch .method { color:var(--accent); }
+  .method-card.delete .method { color:var(--red); }
+  .status-section { }
+  .status-section .ss-label { font-size:10px; letter-spacing:.3em; color:var(--muted); margin-bottom:12px; }
+  .status-row { display:flex; gap:6px; flex-wrap:wrap; }
+  .status-badge { padding:7px 12px; font-size:12px; font-weight:600; border:1px solid; display:flex; align-items:center; gap:8px; }
+  .status-badge small { font-size:10px; font-weight:400; opacity:.7; }
+  .s200 { color:var(--accent2); border-color:rgba(0,212,170,.3); background:rgba(0,212,170,.05); }
+  .s201 { color:var(--green); border-color:rgba(72,187,120,.3); background:rgba(72,187,120,.05); }
+  .s204 { color:var(--accent2); border-color:rgba(0,212,170,.2); background:rgba(0,212,170,.03); }
+  .s400 { color:var(--yellow); border-color:rgba(246,224,94,.3); background:rgba(246,224,94,.05); }
+  .s401 { color:var(--accent); border-color:rgba(255,107,53,.3); background:rgba(255,107,53,.05); }
+  .s403 { color:var(--accent); border-color:rgba(255,107,53,.3); background:rgba(255,107,53,.05); }
+  .s404 { color:var(--red); border-color:rgba(252,129,129,.3); background:rgba(252,129,129,.05); }
+  .s409 { color:var(--yellow); border-color:rgba(246,224,94,.3); background:rgba(246,224,94,.05); }
+  .s422 { color:var(--accent3); border-color:rgba(123,97,255,.3); background:rgba(123,97,255,.05); }
+  .s500 { color:var(--red); border-color:rgba(252,129,129,.3); background:rgba(252,129,129,.05); }
+
+  /* ── POSTMAN FIRST REQUEST ── */
+  .pm-wrap { width:100%; max-width:1100px; margin:0 auto; display:grid; grid-template-columns:1.4fr 1fr; gap:32px; align-items:start; }
+  .pm-wrap-header { width:100%; max-width:1100px; margin:0 auto 32px; }
+  .pm-wrap-header h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .pm-wrap-header h2 span { color:var(--accent); }
+  .pm-wrap-header .tagline { font-size:12px; color:var(--text-dim); }
+  .pm-window { background:#1e1e2e; border:1px solid #2d2d44; border-radius:8px; overflow:hidden; font-size:12px; }
+  .pm-titlebar { background:#16162a; padding:10px 16px; display:flex; align-items:center; gap:8px; border-bottom:1px solid #2d2d44; }
+  .pm-dot { width:10px; height:10px; border-radius:50%; }
+  .pm-dot.r { background:#ff5f57; } .pm-dot.y { background:#febc2e; } .pm-dot.g { background:#28c840; }
+  .pm-titlebar span { margin-left:8px; color:#6b6b8a; font-size:11px; }
+  .pm-url-bar { display:flex; align-items:center; padding:10px 14px; gap:10px; border-bottom:1px solid #2d2d44; background:#18182c; }
+  .pm-method { padding:4px 10px; font-weight:700; font-size:11px; border-radius:3px; }
+  .pm-method.post { background:rgba(72,187,120,.15); color:var(--green); border:1px solid rgba(72,187,120,.3); }
+  .pm-method.get  { background:rgba(0,212,170,.15); color:var(--accent2); border:1px solid rgba(0,212,170,.3); }
+  .pm-method.patch { background:rgba(255,107,53,.15); color:var(--accent); border:1px solid rgba(255,107,53,.3); }
+  .pm-method.delete { background:rgba(252,129,129,.15); color:var(--red); border:1px solid rgba(252,129,129,.3); }
+  .pm-url { flex:1; background:#0e0e1c; border:1px solid #2d2d44; border-radius:4px; padding:6px 10px; color:var(--accent2); font-family:'JetBrains Mono',monospace; font-size:11px; }
+  .pm-url .var { color:var(--accent3); }
+  .pm-send { background:var(--accent); color:white; padding:6px 16px; border:none; font-family:'JetBrains Mono',monospace; font-size:11px; cursor:pointer; font-weight:700; border-radius:3px; }
+  .pm-tabs { display:flex; border-bottom:1px solid #2d2d44; background:#18182c; }
+  .pm-tab { padding:7px 14px; font-size:11px; color:#6b6b8a; cursor:pointer; border-bottom:2px solid transparent; }
+  .pm-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .pm-body { padding:14px; }
+  pre.code { padding:14px; font-family:'JetBrains Mono',monospace; font-size:11px; line-height:1.8; background:#0a0c12; }
+  .kw { color:var(--accent3); } .fn { color:var(--yellow); } .str { color:var(--green); }
+  .cm { color:var(--muted); font-style:italic; } .pm-c { color:var(--accent); } .num { color:var(--accent2); }
+  .pm-response { background:#0e0e1c; border:1px solid #2d2d44; border-radius:6px; margin-top:10px; overflow:hidden; }
+  .pm-response-bar { display:flex; align-items:center; gap:12px; padding:8px 14px; border-bottom:1px solid #2d2d44; font-size:11px; }
+  .pm-response-bar .status-ok { color:var(--green); font-weight:700; }
+  .pm-response-bar .status-err { color:var(--red); font-weight:700; }
+  .pm-response-bar .meta { color:var(--muted); }
+  .pm-steps { display:flex; flex-direction:column; gap:8px; }
+  .step { display:flex; align-items:flex-start; gap:14px; font-size:12px; color:var(--text-dim); padding:12px 16px; background:var(--surface); border:1px solid var(--border); }
+  .step .sn { width:22px; height:22px; background:var(--accent); color:white; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; flex-shrink:0; }
+  .step strong { color:var(--text); display:block; margin-bottom:2px; font-size:12px; }
+
+  /* ── COLLECTIONS ── */
+  .col-wrap { width:100%; max-width:1100px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
+  .col-left h2 { font-family:'Unbounded',sans-serif; font-size:26px; font-weight:700; margin-bottom:6px; }
+  .col-left h2 span { color:var(--accent2); }
+  .col-left .tagline { font-size:12px; color:var(--text-dim); margin-bottom:24px; }
+  .tree { background:var(--surface); border:1px solid var(--border); padding:16px; font-size:12px; line-height:2; }
+  .tree-item { display:flex; align-items:center; gap:8px; }
+  .tree-item.folder { color:var(--yellow); font-weight:600; }
+  .tree-item.file { color:var(--text-dim); padding-left:20px; }
+  .tree-item.file.neg { padding-left:20px; }
+  .method-tag2 { font-size:9px; padding:1px 5px; border-radius:2px; font-weight:700; }
+  .why-list { display:flex; flex-direction:column; gap:10px; }
+  .why-item { padding:14px 18px; background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent2); font-size:13px; line-height:1.5; }
+  .why-item strong { color:var(--accent2); display:block; margin-bottom:3px; font-size:11px; letter-spacing:.1em; }
+
+  /* ── VARIABLES ── */
+  .vars-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .vars-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .vars-wrap h2 span { color:var(--accent3); }
+  .vars-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .vars-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .var-block { background:var(--surface); border:1px solid var(--border); overflow:hidden; }
+  .var-block-head { padding:12px 16px; font-size:10px; letter-spacing:.3em; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .vbh-collection { color:var(--accent2); background:rgba(0,212,170,.08); }
+  .vbh-env { color:var(--accent3); background:rgba(123,97,255,.08); }
+  .var-row { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--border); font-size:12px; }
+  .var-cell { padding:10px 14px; border-right:1px solid var(--border); }
+  .var-cell:last-child { border-right:none; }
+  .var-key { color:var(--accent3); }
+  .var-val { color:var(--accent2); }
+  .var-val.empty { color:var(--muted); font-style:italic; }
+  .env-stends { display:flex; gap:0; margin-top:20px; }
+  .stend { flex:1; text-align:center; padding:14px 8px; border:1px solid var(--border); }
+  .stend .s-name { font-size:11px; font-weight:700; margin-bottom:6px; }
+  .stend .s-url  { font-size:10px; color:var(--text-dim); }
+  .stend.dev  { border-color:rgba(0,212,170,.3); }
+  .stend.dev .s-name { color:var(--accent2); }
+  .stend.stage { border-color:rgba(246,224,94,.3); }
+  .stend.stage .s-name { color:var(--yellow); }
+  .stend.prod { border-color:rgba(252,129,129,.3); }
+  .stend.prod .s-name { color:var(--red); }
+  .priority-row { display:flex; align-items:center; gap:4px; margin-top:16px; font-size:11px; }
+  .prio-badge { flex:1; text-align:center; padding:8px; border:1px solid var(--border); }
+  .prio-badge .pb-name { font-weight:700; font-size:10px; color:var(--accent3); margin-bottom:2px; }
+  .prio-badge .pb-desc { font-size:10px; color:var(--text-dim); }
+  .prio-arrow { color:var(--muted); padding:0 4px; }
+  .vars-tip { background:rgba(123,97,255,.06); border:1px solid rgba(123,97,255,.3); padding:14px 18px; margin-top:16px; font-size:12px; color:var(--text); line-height:1.6; }
+  .vars-tip .label { font-size:10px; letter-spacing:.3em; color:var(--accent3); margin-bottom:6px; }
+
+  /* ── SCRIPTS ── */
+  .scripts-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .scripts-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .scripts-wrap h2 span { color:var(--green); }
+  .scripts-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .scripts-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .script-card { background:var(--surface); border:1px solid var(--border); overflow:hidden; }
+  .script-card-header { padding:10px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+  .sc-tag { font-size:10px; font-weight:700; padding:3px 8px; border-radius:2px; }
+  .pre-tag { background:rgba(123,97,255,.2); color:var(--accent3); }
+  .test-tag { background:rgba(72,187,120,.2); color:var(--green); }
+  .script-card-header .desc { font-size:12px; color:var(--text-dim); }
+  .why-note { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--green); padding:14px 18px; margin-top:12px; font-size:12px; color:var(--text-dim); line-height:1.5; }
+  .why-note strong { color:var(--green); }
+
+  /* ── FULL FLOW ── */
+  .flow-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .flow-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .flow-wrap h2 span { color:var(--accent); }
+  .flow-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .flow-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .flow-steps { display:flex; flex-direction:column; gap:0; }
+  .flow-step { display:flex; gap:16px; padding:14px 18px; border:1px solid var(--border); border-top:none; font-size:12px; line-height:1.5; align-items:flex-start; }
+  .flow-step:first-child { border-top:1px solid var(--border); }
+  .flow-step.hl { background:rgba(255,107,53,.05); border-color:rgba(255,107,53,.3); }
+  .flow-step .fnum { font-family:'Unbounded',sans-serif; font-size:14px; font-weight:700; color:var(--accent); flex-shrink:0; width:24px; }
+  .flow-step .ftext { color:var(--text-dim); }
+  .flow-step .ftext strong { color:var(--text); display:block; margin-bottom:2px; font-size:13px; }
+  .flow-step .ftext code { color:var(--accent2); font-size:11px; background:rgba(0,212,170,.06); padding:1px 4px; border-radius:2px; }
+
+  /* ── NEGATIVE ── */
+  .neg-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .neg-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .neg-wrap h2 span { color:var(--red); }
+  .neg-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .neg-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .neg-card { background:var(--surface); border:1px solid var(--border); padding:16px; transition:border-color .2s; }
+  .neg-card:hover { border-color:rgba(252,129,129,.4); }
+  .neg-card .nc-request { font-size:11px; color:var(--text-dim); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .neg-card .nc-title { font-size:13px; font-weight:700; color:var(--text); margin-bottom:6px; }
+  .neg-card .nc-body { font-size:11px; color:var(--muted); background:#0a0c10; padding:8px 10px; border-radius:3px; margin-bottom:8px; line-height:1.6; font-family:'JetBrains Mono',monospace; }
+  .neg-card .nc-expect { font-size:11px; color:var(--text-dim); display:flex; align-items:center; gap:6px; }
+
+  /* ── PRACTICE ── */
+  .practice-wrap { width:100%; max-width:1100px; margin:0 auto; }
+  .practice-wrap h2 { font-family:'Unbounded',sans-serif; font-size:28px; font-weight:700; margin-bottom:6px; }
+  .practice-wrap h2 span { color:var(--accent2); }
+  .practice-wrap .tagline { font-size:12px; color:var(--text-dim); margin-bottom:32px; }
+  .tasks-list { display:flex; flex-direction:column; gap:8px; }
+  .task-item { display:flex; align-items:flex-start; gap:20px; padding:14px 18px; background:var(--surface); border:1px solid var(--border); transition:border-color .2s; }
+  .task-item:hover { border-color:var(--accent2); }
+  .task-item .task-num { font-family:'Unbounded',sans-serif; font-size:20px; font-weight:900; color:var(--border); flex-shrink:0; line-height:1; min-width:32px; }
+  .task-item:hover .task-num { color:var(--accent2); }
+  .task-item .task-content { flex:1; }
+  .task-item .task-title { font-size:14px; font-weight:600; color:var(--text); margin-bottom:4px; }
+  .task-item .task-desc { font-size:12px; color:var(--text-dim); line-height:1.5; }
+  .task-item .task-desc code { color:var(--accent2); background:rgba(0,212,170,.06); padding:1px 4px; border-radius:2px; }
+  .task-item .task-badge { font-size:9px; letter-spacing:.2em; padding:3px 8px; border:1px solid; flex-shrink:0; align-self:flex-start; margin-top:2px; }
+  .badge-base { color:var(--accent2); border-color:rgba(0,212,170,.4); }
+  .badge-bonus { color:var(--accent3); border-color:rgba(123,97,255,.4); }
+
+  /* ── SUMMARY ── */
+  .slide-summary { flex-direction:column; text-align:center; }
+  .summary-wrap { width:100%; max-width:900px; margin:0 auto; }
+  .summary-title { font-family:'Unbounded',sans-serif; font-size:40px; font-weight:900; margin-bottom:48px; }
+  .summary-title span { color:var(--accent); }
+  .summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; text-align:left; margin-bottom:32px; }
+  .summary-card { background:var(--surface); border:1px solid var(--border); padding:24px; }
+  .summary-card .sc-icon { font-size:24px; margin-bottom:12px; }
+  .summary-card .sc-title { font-size:13px; font-weight:700; color:var(--text); margin-bottom:8px; }
+  .summary-card .sc-items { font-size:11px; color:var(--text-dim); line-height:1.8; }
+  .final-thought { background:rgba(255,107,53,.05); border:1px solid rgba(255,107,53,.2); padding:24px 32px; font-size:14px; line-height:1.7; color:var(--text); text-align:left; }
+  .final-thought strong { color:var(--accent); }
+
+  /* ── MISC ── */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  .slide > * { animation:fadeUp .6s ease both; }
+  .kbd-hint { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); z-index:100; transition:opacity .5s; }
+  .kbd { background:var(--surface); border:1px solid var(--border); padding:3px 8px; border-radius:3px; font-size:10px; }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div id="progress"></div>
+<div id="nav-dots"></div>
+<div class="kbd-hint" id="kbdHint">
+  <span class="kbd">↑↓</span> стрелки &nbsp;·&nbsp; <span class="kbd">Space</span> следующий
+</div>
+
+<!-- ═══════════════════════════ 01 TITLE ═══════════════════════════ -->
+<section class="slide slide-title" data-title="Заголовок">
+  <div class="grid-bg"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="day-label">День четвёртый — QA Intensive</div>
+  <h1>
+    <div class="line1">DevTools</div>
+    <div class="line2">+</div>
+    <div class="line3">Postman</div>
+  </h1>
+  <div class="subtitle">Создание карточки без интерфейса &nbsp;·&nbsp; Коллекции, переменные, скрипты</div>
+  <div class="slide-num">01 / 12</div>
+</section>
+
+<!-- ═══════════════════════════ 02 AGENDA ═══════════════════════════ -->
+<section class="slide" data-title="План дня">
+  <div class="agenda-wrap">
+    <div class="section-label">// план дня</div>
+    <ul class="agenda-list">
+      <li class="agenda-item">
+        <span class="num">01</span>
+        <div class="title">DevTools → Network<small>Подглядываем запросы нашего Kanban в браузере</small></div>
+      </li>
+      <li class="agenda-item">
+        <span class="num">02</span>
+        <div class="title">Основы API<small>HTTP-методы, статус-коды, структура запроса</small></div>
+      </li>
+      <li class="agenda-item">
+        <span class="num">03</span>
+        <div class="title">Postman: первый запрос<small>POST /auth/login → получаем токен</small></div>
+      </li>
+      <li class="agenda-item">
+        <span class="num">04</span>
+        <div class="title">Коллекции и переменные<small>Структура, base_url, collection vars vs environments</small></div>
+      </li>
+      <li class="agenda-item">
+        <span class="num">05</span>
+        <div class="title">Скрипты<small>Pre-request + Tests: авто-токен, авто-id, авто-проверки</small></div>
+      </li>
+      <li class="agenda-item">
+        <span class="num">06</span>
+        <div class="title">Query Parameters<small>Фильтрация, поиск, сортировка и пагинация через GET /cards</small></div>
+      </li>
+      <li class="agenda-item" style="border-left:3px solid var(--accent2)">
+        <span class="num" style="color:var(--accent2)">07</span>
+        <div class="title" style="color:var(--text)">Практика<small style="color:var(--accent2)">Создаём карточку без UI — видим результат на доске</small></div>
+      </li>
+    </ul>
+  </div>
+  <div class="slide-num">02 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 03 BRIDGE ═══════════════════════════ -->
+<section class="slide" data-title="Интерфейс vs API">
+  <div class="bridge-wrap">
+    <div class="bridge-col">
+      <h2>Интерфейс —<br><span>просто обёртка</span></h2>
+      <ul class="check-list">
+        <li><span class="ico">✓</span> Вчера вы кликали кнопки и заполняли формы</li>
+        <li><span class="ico">✓</span> В Network tab видели запросы, которые делал браузер</li>
+        <li><span class="ico">✓</span> Браузер был посредником между вами и сервером</li>
+        <li><span class="ico arrow">→</span> <strong style="color:var(--text)">Сегодня убираем браузер — идём к серверу напрямую</strong></li>
+        <li><span class="ico arrow">→</span> <strong style="color:var(--text)">Postman — наш новый браузер</strong></li>
+        <li><span class="ico arrow">→</span> <strong style="color:var(--text)">Через Postman создадим карточку — увидим её на доске</strong></li>
+      </ul>
+    </div>
+    <div class="bridge-col">
+      <h2>Наш <span style="color:var(--accent3)">полигон</span></h2>
+      <div style="background:var(--surface);border:1px solid var(--border);padding:16px 20px;margin-bottom:12px;">
+        <div style="font-size:10px;letter-spacing:.3em;color:var(--accent3);margin-bottom:10px;">// адрес сервера</div>
+        <div style="font-size:16px;color:var(--accent2);font-weight:700;margin-bottom:4px;">{{SERVER_URL}}</div>
+        <div style="font-size:11px;color:var(--muted)">FastAPI + SQLite — живой сервер у вас на машине</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);padding:16px 20px;margin-bottom:12px;">
+        <div style="font-size:10px;letter-spacing:.3em;color:var(--accent3);margin-bottom:10px;">// тестовый аккаунт</div>
+        <div style="font-size:13px;color:var(--text);margin-bottom:4px;">username: <span style="color:var(--green)">qa_student</span></div>
+        <div style="font-size:13px;color:var(--text)">password: <span style="color:var(--green)">test1234</span></div>
+      </div>
+      <div class="insight-box">
+        <div class="label">// ключевая идея дня</div>
+        <p>UI говорит «Ошибка» — API точно скажет <strong style="color:var(--accent)">почему</strong>. Невалидные данные через Postman попадут в базу напрямую.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">03 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 04 DEVTOOLS ═══════════════════════════ -->
+<section class="slide" data-title="DevTools Network">
+  <div class="devtools-wrap">
+    <h2>DevTools: вкладка <span>Network</span></h2>
+    <div class="tagline">F12 → Network → открываем {{SERVER_URL}} → логинимся и смотрим</div>
+    <div class="devtools-grid">
+      <div>
+        <div class="network-window">
+          <div class="nt-bar">
+            <div class="nt-dot r"></div><div class="nt-dot y"></div><div class="nt-dot g"></div>
+            <span class="title-bar">DevTools — Network — {{SERVER_URL}}</span>
+          </div>
+          <div class="nt-filters">
+            <div class="nt-filter active">Fetch/XHR</div>
+            <div class="nt-filter">All</div>
+            <div class="nt-filter">Doc</div>
+            <div class="nt-filter">JS</div>
+          </div>
+          <div class="nt-table-head">
+            <span>Name</span><span>Method</span><span>Status</span><span>Type</span>
+          </div>
+          <div class="nt-row">
+            <span class="name">POST /auth/login</span>
+            <span class="method-tag tag-post">POST</span>
+            <span class="status s200c">200</span>
+            <span class="type">fetch</span>
+          </div>
+          <div class="nt-row" style="background:#161922;">
+            <span class="name">GET /cards</span>
+            <span class="method-tag tag-get">GET</span>
+            <span class="status s200c">200</span>
+            <span class="type">fetch</span>
+          </div>
+          <div class="nt-row">
+            <span class="name">POST /cards</span>
+            <span class="method-tag tag-post">POST</span>
+            <span class="status s200c">200</span>
+            <span class="type">fetch</span>
+          </div>
+          <div class="nt-row">
+            <span class="name">GET /cards/7</span>
+            <span class="method-tag tag-get">GET</span>
+            <span class="status s200c">200</span>
+            <span class="type">fetch</span>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);padding:12px 16px;margin-top:8px;font-size:11px;color:var(--text-dim);line-height:1.6;">
+          <span style="color:var(--accent2);font-size:10px;letter-spacing:.2em;">// ПКМ на запросе</span><br>
+          Copy → Copy as cURL → вставить в Postman одним кликом
+        </div>
+      </div>
+      <div class="devtools-tips">
+        <img class="screenshot-img" src="screenshot-network.png"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+          alt="DevTools Network">
+        <div class="screenshot-placeholder" style="display:none;">
+          <div class="ph-icon">🖼</div>
+          <div><strong style="color:var(--text-dim)">screenshot-network.png</strong><br>положи файл рядом с presentation.html</div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-title">👁 Видим всё</div>
+          <p>Каждый запрос — метод, URL, заголовки, тело запроса и ответа. Открой любую строку → вкладка <code>Preview</code> или <code>Response</code>.</p>
+        </div>
+        <div class="tip-card">
+          <div class="tip-title">⚡ Copy as cURL</div>
+          <p>ПКМ на запросе → <code>Copy as cURL</code> → вставить в Postman. Заголовки и токен подтянутся автоматически.</p>
+        </div>
+        <div class="tip-card">
+          <div class="tip-title">🔑 Где хранится токен</div>
+          <p>Application → Local Storage → <code>qa_token</code>. Именно его браузер отправляет в заголовке <code>Authorization: Bearer ...</code></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">04 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 05 API BASICS ═══════════════════════════ -->
+<section class="slide" data-title="HTTP-методы и коды">
+  <div class="api-wrap">
+    <h2>HTTP-методы — <span>что делает запрос</span></h2>
+    <div class="methods-grid">
+      <div class="method-card get">
+        <div class="method">GET</div>
+        <div class="mc-url">/cards</div>
+        <div class="desc">Получить список. Ничего не меняет.</div>
+      </div>
+      <div class="method-card post">
+        <div class="method">POST</div>
+        <div class="mc-url">/cards</div>
+        <div class="desc">Создать карточку. Тело — JSON.</div>
+      </div>
+      <div class="method-card put">
+        <div class="method">PUT</div>
+        <div class="mc-url">/cards/42</div>
+        <div class="desc">Полная замена. Все поля обязательны.</div>
+      </div>
+      <div class="method-card patch">
+        <div class="method">PATCH</div>
+        <div class="mc-url">/cards/42</div>
+        <div class="desc">Обновить одно поле (напр. status).</div>
+      </div>
+      <div class="method-card delete">
+        <div class="method">DELETE</div>
+        <div class="mc-url">/cards/42</div>
+        <div class="desc">Удалить карточку #42 навсегда.</div>
+      </div>
+    </div>
+    <div class="status-section">
+      <div class="ss-label">// коды ответа нашего сервера</div>
+      <div class="status-row">
+        <div class="status-badge s200">200 <small>OK — GET выполнен</small></div>
+        <div class="status-badge s201">201 <small>Created — карточка создана</small></div>
+        <div class="status-badge s204">204 <small>No Content — DELETE</small></div>
+        <div class="status-badge s400">400 <small>Bad Request — ошибка в теле</small></div>
+        <div class="status-badge s401">401 <small>Unauthorized — нет токена</small></div>
+        <div class="status-badge s403">403 <small>Forbidden — чужая карточка</small></div>
+        <div class="status-badge s404">404 <small>Not Found — нет такого ID</small></div>
+        <div class="status-badge s409">409 <small>Conflict — username занят</small></div>
+        <div class="status-badge s422">422 <small>Unprocessable — невалидный status</small></div>
+        <div class="status-badge s500">500 <small>Server Error — баг бэкенда</small></div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">05 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 06 FIRST REQUEST ═══════════════════════════ -->
+<section class="slide" data-title="Первый запрос">
+  <div style="width:100%;max-width:1100px;margin:0 auto;">
+    <div class="pm-wrap-header">
+      <h2>Первый запрос: <span>POST /auth/login</span></h2>
+      <div class="tagline">Получаем токен — без него все остальные запросы вернут 401</div>
+    </div>
+    <div class="pm-wrap">
+      <div>
+        <div class="pm-window">
+          <div class="pm-titlebar">
+            <div class="pm-dot r"></div><div class="pm-dot y"></div><div class="pm-dot g"></div>
+            <span>Postman</span>
+          </div>
+          <div class="pm-url-bar">
+            <div class="pm-method post">POST</div>
+            <div class="pm-url"><span class="var">{{base_url}}</span>/auth/login</div>
+            <button class="pm-send">Send</button>
+          </div>
+          <div class="pm-tabs">
+            <div class="pm-tab">Params</div>
+            <div class="pm-tab">Auth</div>
+            <div class="pm-tab">Headers</div>
+            <div class="pm-tab active">Body</div>
+            <div class="pm-tab">Tests</div>
+          </div>
+          <pre class="code">{
+  <span class="str">"username"</span>: <span class="str">"qa_student"</span>,
+  <span class="str">"password"</span>: <span class="str">"test1234"</span>
+}</pre>
+        </div>
+        <div class="pm-response">
+          <div class="pm-response-bar">
+            <span class="status-ok">200 OK</span>
+            <span class="meta">48 ms · 312 B</span>
+          </div>
+          <pre class="code">{
+  <span class="str">"token"</span>: <span class="str">"eyJhbGciOiJIUzI1NiIsInR5..."</span>
+}</pre>
+        </div>
+      </div>
+      <div class="pm-steps">
+        <div class="step">
+          <div class="sn">1</div>
+          <div><strong>Метод → POST</strong>Выбрать в выпадающем списке слева от URL</div>
+        </div>
+        <div class="step">
+          <div class="sn">2</div>
+          <div><strong>URL</strong><code style="color:var(--accent2);font-size:11px;">{{SERVER_URL}}/auth/login</code></div>
+        </div>
+        <div class="step">
+          <div class="sn">3</div>
+          <div><strong>Body → raw → JSON</strong>Вставить username и password</div>
+        </div>
+        <div class="step">
+          <div class="sn">4</div>
+          <div><strong>Send → смотрим ответ</strong>В теле должен быть <code style="color:var(--green);font-size:11px;">"token"</code></div>
+        </div>
+        <div class="step" style="border-left:3px solid var(--accent);">
+          <div class="sn" style="background:var(--accent2);">!</div>
+          <div><strong style="color:var(--accent2);">Обязательно проверь заголовок</strong>Headers → Content-Type должен быть <code style="color:var(--accent2);font-size:11px;">application/json</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">06 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 07 COLLECTIONS ═══════════════════════════ -->
+<section class="slide" data-title="Коллекции">
+  <div class="col-wrap">
+    <div class="col-left">
+      <h2>Коллекции — <span>порядок вместо хаоса</span></h2>
+      <div class="tagline">Создадим коллекцию с нуля — структура, переменные, скрипты</div>
+      <div class="tree" style="margin-bottom:16px;">
+        <div class="tree-item folder">📁 QA Kanban API</div>
+        <div class="tree-item folder" style="padding-left:16px;">📁 Auth</div>
+        <div class="tree-item file">
+          <span class="method-tag2 tag-post">POST</span> /auth/register
+        </div>
+        <div class="tree-item file">
+          <span class="method-tag2 tag-post">POST</span> /auth/login
+        </div>
+        <div class="tree-item folder" style="padding-left:16px;">📁 Cards</div>
+        <div class="tree-item file"><span class="method-tag2 tag-get">GET</span> /cards</div>
+        <div class="tree-item file"><span class="method-tag2 tag-post">POST</span> /cards</div>
+        <div class="tree-item file"><span class="method-tag2 tag-get">GET</span> /cards/{{card_id}}</div>
+        <div class="tree-item file"><span class="method-tag2" style="background:rgba(246,224,94,.15);color:var(--yellow)">PATCH</span> /cards/{{card_id}}</div>
+        <div class="tree-item file"><span class="method-tag2" style="background:rgba(246,224,94,.15);color:var(--yellow)">PUT</span> /cards/{{card_id}}</div>
+        <div class="tree-item file"><span class="method-tag2 tag-delete">DELETE</span> /cards/{{card_id}}</div>
+        <div class="tree-item folder" style="padding-left:16px;">📁 Negative</div>
+        <div class="tree-item file neg"><span class="method-tag2 tag-get">GET</span> /cards — без токена (403)</div>
+        <div class="tree-item file neg"><span class="method-tag2 tag-post">POST</span> /cards — невалидный status (422)</div>
+        <div class="tree-item file neg"><span class="method-tag2 tag-get">GET</span> /cards/99999 — не существует (404)</div>
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);padding:10px 14px;">
+        📝 New Collection → дать имя → добавить папки Auth, Cards, Negative
+      </div>
+    </div>
+    <div>
+      <div class="why-list">
+        <div class="why-item">
+          <strong>СТРУКТУРА</strong>
+          Группируем по фичам: Auth, Cards, Negative. Не теряем запросы в хаосе вкладок.
+        </div>
+        <div class="why-item">
+          <strong>COLLECTION RUNNER</strong>
+          Запустить все запросы подряд одной кнопкой — как мини-регрессия.
+        </div>
+        <div class="why-item">
+          <strong>ЭКСПОРТ / ИМПОРТ</strong>
+          Один JSON-файл — передать коллеге, залить в CI, запустить в Newman.
+        </div>
+        <div class="why-item" style="border-left-color:var(--accent);">
+          <strong style="color:var(--accent);">АВТО-СКРИПТЫ</strong>
+          Добавим Tests в ключевые запросы — статус будет проверяться автоматически.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">07 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 08 VARIABLES ═══════════════════════════ -->
+<section class="slide" data-title="Переменные">
+  <div class="vars-wrap">
+    <h2>Переменные — <span>два вида</span></h2>
+    <div class="tagline">Collection Variables живут в коллекции. Environments — переключают стенды.</div>
+    <div class="vars-grid">
+      <div>
+        <div class="var-block">
+          <div class="var-block-head vbh-collection">📦 COLLECTION VARIABLES — используем сегодня</div>
+          <div class="var-row">
+            <div class="var-cell var-key">{{base_url}}</div>
+            <div class="var-cell var-val">{{SERVER_URL}}</div>
+          </div>
+          <div class="var-row">
+            <div class="var-cell var-key">{{token}}</div>
+            <div class="var-cell var-val empty">сохраняется скриптом после Login</div>
+          </div>
+          <div class="var-row">
+            <div class="var-cell var-key">{{card_id}}</div>
+            <div class="var-cell var-val empty">сохраняется скриптом после POST /cards</div>
+          </div>
+          <div class="var-row">
+            <div class="var-cell var-key">{{card_name}}</div>
+            <div class="var-cell var-val empty">генерируется pre-request скриптом</div>
+          </div>
+        </div>
+        <div class="vars-tip" style="margin-top:12px;">
+          <div class="label">// где смотреть</div>
+          Правый клик на коллекции → Edit → Variables. Там видно текущее значение каждой переменной в реальном времени.
+        </div>
+      </div>
+      <div>
+        <div class="var-block">
+          <div class="var-block-head vbh-env">🌍 ENVIRONMENTS — для нескольких стендов</div>
+          <div class="var-row">
+            <div class="var-cell var-key">{{base_url}}</div>
+            <div class="var-cell var-val">зависит от активного стенда</div>
+          </div>
+        </div>
+        <div class="env-stends">
+          <div class="stend dev">
+            <div class="s-name">DEV</div>
+            <div class="s-url">{{SERVER_URL}}</div>
+          </div>
+          <div class="stend stage">
+            <div class="s-name">STAGE</div>
+            <div class="s-url">{{STAGE_URL}}</div>
+          </div>
+          <div class="stend prod">
+            <div class="s-name">PROD</div>
+            <div class="s-url">app.company.ru</div>
+          </div>
+        </div>
+        <div class="priority-row">
+          <div class="prio-badge">
+            <div class="pb-name">Global</div>
+            <div class="pb-desc">низший</div>
+          </div>
+          <div class="prio-arrow">→</div>
+          <div class="prio-badge">
+            <div class="pb-name">Collection</div>
+            <div class="pb-desc">средний</div>
+          </div>
+          <div class="prio-arrow">→</div>
+          <div class="prio-badge" style="border-color:rgba(123,97,255,.4);">
+            <div class="pb-name" style="color:var(--accent3);">Environment</div>
+            <div class="pb-desc">высший</div>
+          </div>
+        </div>
+        <div class="vars-tip">
+          <div class="label">// вывод</div>
+          Для одного стенда — Collection Variables. Для prod/stage/dev — Environments поверх них.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">08 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 09 SCRIPTS ═══════════════════════════ -->
+<section class="slide" data-title="Скрипты">
+  <div class="scripts-wrap">
+    <h2>Tests &amp; Pre-request <span>Scripts</span></h2>
+    <div class="tagline">Выполняются автоматически — до отправки и после ответа</div>
+    <div class="scripts-grid">
+      <div>
+        <div class="script-card">
+          <div class="script-card-header">
+            <span class="sc-tag pre-tag">Pre-request Script</span>
+            <span class="desc">выполняется ДО отправки запроса</span>
+          </div>
+          <pre class="code"><span class="cm">// Уникальное имя карточки — чтобы</span>
+<span class="cm">// тесты не конфликтовали друг с другом</span>
+<span class="kw">const</span> name = <span class="str">"Card_"</span> + <span class="fn">Date</span>.<span class="fn">now</span>();
+<span class="pm">pm</span>.collectionVariables.<span class="fn">set</span>(
+  <span class="str">"card_name"</span>, name
+);</pre>
+        </div>
+        <div class="why-note">
+          <strong>Зачем:</strong> каждый запуск создаёт карточку с уникальным именем. Никаких дублей, никакого «уже существует».
+        </div>
+      </div>
+      <div>
+        <div class="script-card">
+          <div class="script-card-header">
+            <span class="sc-tag test-tag">Tests Script</span>
+            <span class="desc">выполняется ПОСЛЕ получения ответа</span>
+          </div>
+          <pre class="code"><span class="cm">// После POST /auth/login</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">"200 OK"</span>, () =>
+  <span class="pm">pm</span>.response.to.<span class="fn">have</span>.<span class="fn">status</span>(<span class="num">200</span>));
+
+<span class="cm">// Сохранить токен для следующих запросов</span>
+<span class="kw">const</span> token = <span class="pm">pm</span>.response.<span class="fn">json</span>().token;
+<span class="pm">pm</span>.collectionVariables.<span class="fn">set</span>(<span class="str">"token"</span>, token);
+
+<span class="cm">// После POST /cards — сохранить ID</span>
+<span class="kw">const</span> id = <span class="pm">pm</span>.response.<span class="fn">json</span>().id;
+<span class="pm">pm</span>.collectionVariables.<span class="fn">set</span>(<span class="str">"card_id"</span>, id);</pre>
+        </div>
+        <div class="why-note">
+          <strong>Зачем:</strong> токен сохраняется автоматически — не надо копировать руками. ID карточки передаётся в GET/PATCH/DELETE без хардкода.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">09 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 10 QUERY PARAMS ═══════════════════════════ -->
+<section class="slide" data-title="Query Parameters">
+  <div style="width:100%;max-width:1100px;margin:0 auto;">
+    <div class="section-label">// get /cards</div>
+    <h2 style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;margin-bottom:6px;">Query Parameters — <span style="color:var(--accent2)">фильтрация данных</span></h2>
+    <div class="tagline" style="font-size:12px;color:var(--text-dim);margin-bottom:28px;">Параметры передаются в URL после ? — сервер фильтрует и возвращает только нужное</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+      <div>
+        <div class="pm-window">
+          <div class="pm-titlebar">
+            <div class="pm-dot r"></div><div class="pm-dot y"></div><div class="pm-dot g"></div>
+            <span>GET /cards — примеры</span>
+          </div>
+          <pre class="code"><span class="cm">// Только карточки в работе</span>
+GET <span class="str">/cards?status=in_progress</span>
+
+<span class="cm">// Поиск по тексту</span>
+GET <span class="str">/cards?search=баг</span>
+
+<span class="cm">// Сортировка по дате, новые сверху</span>
+GET <span class="str">/cards?sort=created_at&amp;order=desc</span>
+
+<span class="cm">// Пагинация — первые 5 записей</span>
+GET <span class="str">/cards?limit=5&amp;offset=0</span>
+
+<span class="cm">// Всё вместе</span>
+GET <span class="str">/cards?status=todo&amp;search=api</span>
+    <span class="str">&amp;sort=created_at&amp;order=desc&amp;limit=10</span></pre>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent2);padding:12px 16px;margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.5;">
+          В Postman — вкладка <span style="color:var(--accent2);">Params</span>. Ключ и значение в таблицу — Postman сам собирает URL. Можно включать/выключать каждый параметр галочкой.
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="why-item" style="border-left-color:var(--accent2);">
+          <strong style="color:var(--accent2);">search</strong>
+          Текстовый поиск по title и description. Регистронезависимый. Пример: <code style="color:var(--accent2);font-size:11px;">?search=login</code>
+        </div>
+        <div class="why-item" style="border-left-color:var(--accent2);">
+          <strong style="color:var(--accent2);">status</strong>
+          Фильтр по колонке. Значения: <code style="color:var(--accent2);font-size:11px;">todo</code> · <code style="color:var(--accent2);font-size:11px;">in_progress</code> · <code style="color:var(--accent2);font-size:11px;">done</code>
+        </div>
+        <div class="why-item" style="border-left-color:var(--accent3);">
+          <strong style="color:var(--accent3);">sort + order</strong>
+          Сортировка: <code style="color:var(--accent3);font-size:11px;">id</code> · <code style="color:var(--accent3);font-size:11px;">title</code> · <code style="color:var(--accent3);font-size:11px;">status</code> · <code style="color:var(--accent3);font-size:11px;">created_at</code>. Направление: <code style="color:var(--accent3);font-size:11px;">asc</code> / <code style="color:var(--accent3);font-size:11px;">desc</code>
+        </div>
+        <div class="why-item" style="border-left-color:var(--yellow);">
+          <strong style="color:var(--yellow);">limit + offset</strong>
+          Пагинация. <code style="color:var(--yellow);font-size:11px;">limit=10&offset=0</code> — первая страница. <code style="color:var(--yellow);font-size:11px;">limit=10&offset=10</code> — вторая.
+        </div>
+        <div style="background:rgba(0,212,170,.05);border:1px solid rgba(0,212,170,.2);padding:12px 16px;font-size:12px;color:var(--text);line-height:1.5;">
+          <span style="color:var(--accent2);font-size:10px;letter-spacing:.2em;">// зачем это тестировать</span><br>
+          Параметры влияют на данные которые вернёт сервер. <strong>Неверная фильтрация</strong> — баг. Нужно проверить граничные значения: пустой search, несуществующий статус, limit=0, отрицательный offset.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">10 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 11 FULL FLOW ═══════════════════════════ -->
+<section class="slide" data-title="Полный флоу">
+  <div class="flow-wrap">
+    <h2>Полный флоу: <span>Login → Create → Verify</span></h2>
+    <div class="tagline">Именно этот путь студент проходит на практике — каждый шаг виден на канбан-доске</div>
+    <div class="flow-grid">
+      <div class="flow-steps">
+        <div class="flow-step hl">
+          <div class="fnum">1</div>
+          <div class="ftext">
+            <strong>POST /auth/login</strong>
+            Получаем токен. Tests-скрипт сохраняет его в <code>{{token}}</code>. Проверяем: статус <code>200</code>, в теле есть <code>"token"</code>.
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fnum">2</div>
+          <div class="ftext">
+            <strong>POST /cards — создать карточку</strong>
+            Authorization: <code>Bearer {{token}}</code>. Pre-request генерирует уникальное имя. Ожидаем <code>201 Created</code>. ID сохраняется в <code>{{card_id}}</code>.
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fnum">3</div>
+          <div class="ftext">
+            <strong>Идём в браузер → {{SERVER_URL}}</strong>
+            Нажимаем «Обновить». Карточка появилась в колонке <code>To Do</code> — без единого клика в интерфейсе создания!
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fnum">4</div>
+          <div class="ftext">
+            <strong>PATCH /cards/{{card_id}}</strong>
+            Меняем статус: <code>"status": "in_progress"</code>. Обновляем доску — карточка переехала в колонку.
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fnum">5</div>
+          <div class="ftext">
+            <strong>GET /cards/{{card_id}} — верификация</strong>
+            Убеждаемся что карточка реально существует в базе с нужными данными. <code>200 OK</code> и ID совпадает.
+          </div>
+        </div>
+      </div>
+      <div>
+        <div style="margin-bottom:16px;">
+          <div class="pm-window">
+            <div class="pm-titlebar">
+              <div class="pm-dot r"></div><div class="pm-dot y"></div><div class="pm-dot g"></div>
+              <span>POST /cards</span>
+            </div>
+            <div class="pm-url-bar">
+              <div class="pm-method post">POST</div>
+              <div class="pm-url"><span class="var">{{base_url}}</span>/cards</div>
+              <button class="pm-send">Send</button>
+            </div>
+            <div class="pm-tabs">
+              <div class="pm-tab">Auth: Bearer</div>
+              <div class="pm-tab active">Body</div>
+              <div class="pm-tab">Tests</div>
+            </div>
+            <pre class="code">{
+  <span class="str">"title"</span>:       <span class="str">"{{card_name}}"</span>,
+  <span class="str">"description"</span>: <span class="str">"Создано через Postman"</span>,
+  <span class="str">"status"</span>:      <span class="str">"todo"</span>
+}</pre>
+          </div>
+          <div class="pm-response">
+            <div class="pm-response-bar">
+              <span class="status-ok">201 Created</span>
+              <span class="meta">32 ms</span>
+            </div>
+            <pre class="code">{
+  <span class="str">"id"</span>:          <span class="num">7</span>,
+  <span class="str">"title"</span>:       <span class="str">"Card_1712345678901"</span>,
+  <span class="str">"description"</span>: <span class="str">"Создано через Postman"</span>,
+  <span class="str">"status"</span>:      <span class="str">"todo"</span>,
+  <span class="str">"created_at"</span>:  <span class="str">"2026-04-08T17:20:12"</span>
+}</pre>
+          </div>
+        </div>
+        <img class="screenshot-img" src="screenshot-board.png"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+          alt="Kanban board">
+        <div class="screenshot-placeholder" style="display:none;">
+          <div class="ph-icon">🖼</div>
+          <div><strong style="color:var(--text-dim)">screenshot-board.png</strong><br>положи файл рядом с presentation.html</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">11 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 12 PRACTICE ═══════════════════════════ -->
+<section class="slide" data-title="Практика">
+  <div class="practice-wrap">
+    <h2>Практика</h2>
+    <div class="tagline">Сервер запущен · создаём коллекцию с нуля · погнали</div>
+    <div class="tasks-list">
+      <div class="task-item">
+        <div class="task-num">1</div>
+        <div class="task-content">
+          <div class="task-title">Зарегистрируй свой аккаунт</div>
+          <div class="task-desc"><code>POST /auth/register</code> — придумай username и пароль. Получи токен. Добавь Tests-скрипт: <code>pm.collectionVariables.set("token", pm.response.json().token)</code></div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">2</div>
+        <div class="task-content">
+          <div class="task-title">Создай карточку через POST /cards</div>
+          <div class="task-desc">Добавь Pre-request скрипт: уникальное имя через <code>Date.now()</code>. Используй <code>{{card_name}}</code> в теле запроса. Сохрани <code>{{card_id}}</code> из ответа.</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">3</div>
+        <div class="task-content">
+          <div class="task-title">Открой доску в браузере — нажми «Обновить»</div>
+          <div class="task-desc">Карточка должна появиться в колонке To Do. Это и есть цель дня — создать без UI.</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">4</div>
+        <div class="task-content">
+          <div class="task-title">Проверь GET /cards/{{card_id}} — убедись что данные верные</div>
+          <div class="task-desc">Добавь тест: <code>pm.expect(pm.response.json().id).to.eql(parseInt(pm.collectionVariables.get("card_id")))</code></div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">5</div>
+        <div class="task-content">
+          <div class="task-title">Перемести карточку через PATCH → done, DELETE → удали</div>
+          <div class="task-desc">PATCH: <code>{"status": "done"}</code>. Затем DELETE. Убедись что после DELETE сервер вернул <code>204</code>, а GET возвращает <code>404</code>.</div>
+        </div>
+        <div class="task-badge badge-bonus">BONUS</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">6</div>
+        <div class="task-content">
+          <div class="task-title">Негативные сценарии — создай папку Negative</div>
+          <div class="task-desc">Попробуй: без токена (403), с чужим ID (404), невалидный status (422), дубль username (409). Зафиксируй что вернул сервер.</div>
+        </div>
+        <div class="task-badge badge-bonus">BONUS</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">7</div>
+        <div class="task-content">
+          <div class="task-title">Query Parameters — протестируй фильтры GET /cards</div>
+          <div class="task-desc">Попробуй <code>?status=done</code>, <code>?search=твоё_имя</code>, <code>?sort=created_at&order=desc</code>, <code>?limit=2&offset=0</code>. Убедись что сервер возвращает правильный набор карточек. Проверь невалидный <code>?sort=foo</code> — должен вернуть 422.</div>
+        </div>
+        <div class="task-badge badge-bonus">BONUS</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">12 / 13</div>
+</section>
+
+<!-- ═══════════════════════════ 12 SUMMARY ═══════════════════════════ -->
+<section class="slide slide-summary" data-title="Итоги">
+  <div class="summary-wrap">
+    <div class="summary-title">Что вы умеете <span>теперь</span></div>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="sc-icon">🔍</div>
+        <div class="sc-title">DevTools</div>
+        <div class="sc-items">
+          Читать Network вкладку<br>
+          Находить токен в Local Storage<br>
+          Copy as cURL в Postman
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">⚡</div>
+        <div class="sc-title">HTTP & Postman</div>
+        <div class="sc-items">
+          GET / POST / PATCH / PUT / DELETE<br>
+          Bearer авторизация<br>
+          Читать статус-коды 2xx / 4xx / 5xx
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">📁</div>
+        <div class="sc-title">Коллекции</div>
+        <div class="sc-items">
+          Структурировать запросы<br>
+          Collection Runner<br>
+          Импорт / экспорт JSON
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">🔄</div>
+        <div class="sc-title">Переменные</div>
+        <div class="sc-items">
+          {{base_url}}, {{token}}, {{card_id}}<br>
+          Collection Variables<br>
+          Environments для стендов
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">🤖</div>
+        <div class="sc-title">Скрипты</div>
+        <div class="sc-items">
+          Pre-request: уникальные данные<br>
+          Tests: авто-проверка статуса<br>
+          Сохранение token / card_id
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">🃏</div>
+        <div class="sc-title">Негативное тестирование</div>
+        <div class="sc-items">
+          401 / 403 / 404 / 409 / 422<br>
+          Запросы без токена<br>
+          Невалидные данные в теле
+        </div>
+      </div>
+    </div>
+    <div class="final-thought">
+      <strong>«Если интерфейс говорит "Ошибка" — API точно скажет почему»</strong><br>
+      Сервер: <code style="color:var(--accent2);">{{SERVER_URL}}</code> · Swagger UI: <code style="color:var(--accent2);">{{SERVER_URL}}/docs</code>
+    </div>
+  </div>
+  <div class="slide-num">13 / 13</div>
+</section>
+
+<script>
+  // cursor
+  const cursor = document.getElementById('cursor');
+  const ring   = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; cursor.style.left = mx-6+'px'; cursor.style.top = my-6+'px'; });
+  (function animRing() { rx+=(mx-rx)*.12; ry+=(my-ry)*.12; ring.style.left=rx-18+'px'; ring.style.top=ry-18+'px'; requestAnimationFrame(animRing); })();
+
+  // slides & nav
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const navDots = document.getElementById('nav-dots');
+  const progress = document.getElementById('progress');
+  const kbdHint  = document.getElementById('kbdHint');
+
+  slides.forEach((s, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===0?' active':'');
+    d.title = s.dataset.title || '';
+    d.onclick = () => s.scrollIntoView({behavior:'smooth'});
+    navDots.appendChild(d);
+  });
+
+  const dots = navDots.querySelectorAll('.dot');
+  let kbdTimer;
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const i = slides.indexOf(e.target);
+        dots.forEach((d,j) => d.classList.toggle('active', j===i));
+        progress.style.height = ((i+1)/slides.length*100)+'%';
+      }
+    });
+  }, { threshold: 0.5 });
+  slides.forEach(s => observer.observe(s));
+
+  document.addEventListener('keydown', e => {
+    const i = slides.findIndex(s => {
+      const r = s.getBoundingClientRect();
+      return r.top >= -10 && r.top < window.innerHeight/2;
+    });
+    if (e.key==='ArrowDown'||e.key===' ') { e.preventDefault(); slides[Math.min(i+1,slides.length-1)]?.scrollIntoView({behavior:'smooth'}); }
+    if (e.key==='ArrowUp')                { e.preventDefault(); slides[Math.max(i-1,0)]?.scrollIntoView({behavior:'smooth'}); }
+    clearTimeout(kbdTimer);
+    kbdHint.style.opacity='1';
+    kbdTimer = setTimeout(()=>kbdHint.style.opacity='0', 3000);
+  });
+
+  setTimeout(()=>kbdHint.style.opacity='0', 4000);
+
+  // ── Lightbox ──
+  const lightbox = document.createElement('div');
+  lightbox.style.cssText = `
+    display:none; position:fixed; inset:0; z-index:9999;
+    background:rgba(0,0,0,.92);
+    align-items:center; justify-content:center;
+  `;
+
+  // toolbar
+  const toolbar = document.createElement('div');
+  toolbar.style.cssText = `
+    position:absolute; top:16px; right:16px;
+    display:flex; gap:8px; z-index:10001;
+  `;
+  const btnStyle = `
+    font-family:'JetBrains Mono',monospace; font-size:11px;
+    padding:6px 14px; border-radius:4px; border:none; cursor:pointer;
+  `;
+  const clearBtn = document.createElement('button');
+  clearBtn.textContent = 'Очистить';
+  clearBtn.style.cssText = btnStyle + 'background:#fc8181;color:#0f1117;';
+  const closeBtn = document.createElement('button');
+  closeBtn.textContent = '✕ Закрыть';
+  closeBtn.style.cssText = btnStyle + 'background:#2d3148;color:#e2e8f0;';
+  toolbar.appendChild(clearBtn);
+  toolbar.appendChild(closeBtn);
+
+  // image + canvas wrapper
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:relative; display:inline-block;';
+
+  const lightboxImg = document.createElement('img');
+  lightboxImg.style.cssText = `
+    display:block; max-width:92vw; max-height:88vh;
+    object-fit:contain; border-radius:4px;
+    box-shadow:0 0 60px rgba(0,0,0,.8); user-select:none;
+  `;
+
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = `
+    position:absolute; inset:0; border-radius:4px;
+    cursor:crosshair;
+  `;
+
+  wrapper.appendChild(lightboxImg);
+  wrapper.appendChild(canvas);
+  lightbox.appendChild(toolbar);
+  lightbox.appendChild(wrapper);
+  document.body.appendChild(lightbox);
+
+  const ctx = canvas.getContext('2d');
+  let drawing = false, lastX = 0, lastY = 0;
+
+  function syncCanvas() {
+    canvas.width  = lightboxImg.offsetWidth;
+    canvas.height = lightboxImg.offsetHeight;
+    ctx.strokeStyle = '#ff3b3b';
+    ctx.lineWidth   = 3;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    drawing = true;
+    const r = canvas.getBoundingClientRect();
+    lastX = e.clientX - r.left;
+    lastY = e.clientY - r.top;
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    if (!drawing) return;
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    lastX = x; lastY = y;
+  });
+
+  canvas.addEventListener('mouseup',   () => drawing = false);
+  canvas.addEventListener('mouseleave', () => drawing = false);
+
+  clearBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  });
+
+  function closeLightbox() {
+    lightbox.style.display = 'none';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  closeBtn.addEventListener('click', e => { e.stopPropagation(); closeLightbox(); });
+  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+
+  document.querySelectorAll('img.screenshot-img').forEach(img => {
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('click', () => {
+      lightboxImg.src = img.src;
+      lightbox.style.display = 'flex';
+      lightboxImg.onload = syncCanvas;
+      // если уже загружено
+      if (lightboxImg.complete) setTimeout(syncCanvas, 0);
+    });
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeLightbox();
+  });
+</script>
+</body>
+</html>

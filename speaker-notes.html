@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Текст выступления — День 4</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0f1117;
+    --surface: #1a1d27;
+    --border:  #2d3148;
+    --text:    #e2e8f0;
+    --dim:     #64748b;
+    --muted:   #94a3b8;
+    --purple:  #a78bfa;
+    --green:   #34d399;
+    --yellow:  #f59e0b;
+    --red:     #fc8181;
+    --cyan:    #00d4aa;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 40px 80px;
+  }
+
+  /* ── Header ── */
+  .page-header {
+    border-bottom: 2px solid var(--purple);
+    padding-bottom: 20px;
+    margin-bottom: 48px;
+  }
+  .page-header .label {
+    font-size: 10px;
+    letter-spacing: .4em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .page-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--purple);
+  }
+  .page-header .sub {
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 6px;
+  }
+
+  /* ── Slide block ── */
+  .slide-block {
+    margin-bottom: 56px;
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--border);
+  }
+  .slide-block:last-child {
+    border-bottom: none;
+  }
+
+  .slide-header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .slide-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--purple);
+    background: rgba(167,139,250,.1);
+    border: 1px solid rgba(167,139,250,.3);
+    padding: 3px 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    letter-spacing: .1em;
+  }
+  .slide-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .slide-subtitle {
+    font-size: 11px;
+    color: var(--dim);
+    margin-left: auto;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ── Content ── */
+  .speech {
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.9;
+  }
+  .speech p {
+    margin-bottom: 14px;
+  }
+  .speech p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Интонационные подсказки */
+  .note {
+    display: inline-block;
+    background: rgba(245,158,11,.1);
+    border: 1px solid rgba(245,158,11,.3);
+    color: var(--yellow);
+    font-size: 10px;
+    letter-spacing: .2em;
+    padding: 2px 8px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+    text-transform: uppercase;
+  }
+  .note.green {
+    background: rgba(52,211,153,.1);
+    border-color: rgba(52,211,153,.3);
+    color: var(--green);
+  }
+  .note.red {
+    background: rgba(252,129,129,.1);
+    border-color: rgba(252,129,129,.3);
+    color: var(--red);
+  }
+  .note.purple {
+    background: rgba(167,139,250,.1);
+    border-color: rgba(167,139,250,.3);
+    color: var(--purple);
+  }
+
+  /* Выделения в тексте */
+  .hl   { color: var(--cyan);   font-weight: 600; }
+  .hl-y { color: var(--yellow); font-weight: 600; }
+  .hl-g { color: var(--green);  font-weight: 600; }
+  .hl-r { color: var(--red);    font-weight: 600; }
+  .hl-p { color: var(--purple); font-weight: 600; }
+
+  code {
+    background: rgba(167,139,250,.1);
+    color: var(--purple);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Пауза */
+  .pause {
+    display: block;
+    margin: 10px 0;
+    font-size: 11px;
+    color: var(--dim);
+    font-style: italic;
+  }
+  .pause::before { content: "⏸ "; }
+
+  /* Действие докладчика */
+  .action {
+    display: block;
+    background: var(--surface);
+    border-left: 3px solid var(--cyan);
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    margin: 12px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .action::before { content: "👆 "; }
+
+  /* Вопрос к аудитории */
+  .question {
+    display: block;
+    background: rgba(52,211,153,.05);
+    border-left: 3px solid var(--green);
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--green);
+    margin: 12px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .question::before { content: "❓ "; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="label">спикерские заметки</div>
+  <h1>День 4 — DevTools + Postman</h1>
+  <div class="sub">Текст для выступления · читать вслух или как опорный конспект</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">01 / 13</span>
+    <span class="slide-title">Заголовок</span>
+    <span class="slide-subtitle">открытие дня</span>
+  </div>
+  <div class="speech">
+    <p>Привет. Сегодня четвёртый день интенсива, и мы делаем шаг, который меняет то, как QA-инженер смотрит на систему.</p>
+    <p>До сегодняшнего дня вы работали с приложением через интерфейс — кликали кнопки, смотрели что происходит. Это важно. Но это только половина картины.</p>
+    <p>Сегодня мы <span class="hl">убираем браузер как посредника</span> и идём к серверу напрямую. Через DevTools поймём что делает браузер «за кулисами». Через Postman сделаем то же самое — руками.</p>
+    <p>И в конце дня каждый из вас создаст карточку на канбан-доске без единого клика в UI.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">02 / 13</span>
+    <span class="slide-title">План дня</span>
+    <span class="slide-subtitle">структура занятия</span>
+  </div>
+  <div class="speech">
+    <p>Вот что нас ждёт. Шесть блоков.</p>
+    <p>Сначала — <span class="hl">DevTools и вкладка Network</span>. Откроем браузер, нажмём F12 и посмотрим что именно летит между клиентом и сервером когда мы логинимся.</p>
+    <p>Дальше — быстро пройдём основы HTTP: методы и коды ответа. Это фундамент — без него Postman будет чёрным ящиком.</p>
+    <p>Потом сделаем первый запрос в Postman — <span class="hl">POST /auth/login</span> и получим токен.</p>
+    <p>После этого поговорим про коллекции и переменные — как хранить запросы и не дублировать URL вручную.</p>
+    <p>Следующий блок — <span class="hl">скрипты</span>. Как автоматически сохранять токен и генерировать уникальные данные.</p>
+    <p>И финал — <span class="hl-g">практика</span>. Самостоятельно, с нуля, создаём свою коллекцию и проходим весь путь.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">03 / 13</span>
+    <span class="slide-title">Интерфейс — просто обёртка</span>
+    <span class="slide-subtitle">ключевая идея</span>
+  </div>
+  <div class="speech">
+    <question class="question">Вы вчера видели вкладку Network в DevTools? Что там было?</question>
+    <p>Правильно — там были запросы. Когда вы нажимали кнопку «Войти», браузер <span class="hl">от вашего имени</span> делал POST /auth/login. Когда открывалась доска — GET /cards. Браузер был посредником.</p>
+    <p>Так вот — Postman делает ровно то же самое. Только посредником становитесь <span class="hl">вы</span>. Вы сами пишете метод, URL, тело. Вы сами жмёте Send.</p>
+    <p>Почему это важно для тестирования? Потому что UI иногда скрывает детали. Форма может не дать отправить пустое поле — но API может его принять. <span class="hl-y">Через Postman мы проверяем поведение сервера напрямую</span>, минуя любую валидацию на фронте.</p>
+    <p>Справа видите наш полигон. Сервер уже запущен по адресу <code>{{SERVER_URL}}</code>. Есть тестовый аккаунт: <span class="hl-g">qa_student / test1234</span>. С него можно логиниться прямо сейчас.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">04 / 13</span>
+    <span class="slide-title">DevTools: вкладка Network</span>
+    <span class="slide-subtitle">живая демонстрация</span>
+  </div>
+  <div class="speech">
+    <action class="action">Открыть браузер, перейти на SERVER_URL, открыть DevTools (F12), вкладка Network</action>
+    <p>Смотрите — пока тут пусто. Переключите фильтр на <span class="hl">Fetch/XHR</span> — нас интересуют только API-запросы, не статика.</p>
+    <p>Теперь логинимся в интерфейсе. Видите? Появилась строка <span class="hl">POST /auth/login</span>. Кликните на неё.</p>
+    <action class="action">Показать вкладки Headers, Payload, Response внутри запроса</action>
+    <p>Вот что там есть: <span class="hl-y">Payload</span> — это тело запроса, JSON с username и password. <span class="hl-y">Response</span> — ответ сервера, там токен. <span class="hl-y">Headers</span> — заголовки, там Content-Type и Authorization.</p>
+    <p>Запомните трюк: <span class="hl">ПКМ на любом запросе → Copy as cURL</span>. Вставляете в Postman — и он сам разберёт метод, URL, заголовки. Это ускоряет работу в разы.</p>
+    <p>Ещё один момент: Application → Local Storage → смотрите ключ <code>qa_token</code>. Именно этот токен браузер вставляет в каждый запрос в заголовок <code>Authorization: Bearer ...</code>. Руками в Postman мы будем делать то же самое.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">05 / 13</span>
+    <span class="slide-title">HTTP-методы и коды</span>
+    <span class="slide-subtitle">теория — коротко</span>
+  </div>
+  <div class="speech">
+    <p>Быстро пробегаемся по методам. Их пять, и каждый означает <span class="hl">действие</span>.</p>
+    <p><span class="hl">GET</span> — читаем данные. Ничего не меняется на сервере. Получить список карточек — GET /cards.</p>
+    <p><span class="hl">POST</span> — создаём новый ресурс. Тело запроса — JSON. POST /cards создаёт карточку.</p>
+    <p><span class="hl">PUT</span> — полная замена. Отправляем все поля, даже те что не менялись.</p>
+    <p><span class="hl">PATCH</span> — частичное обновление. Хочу поменять только статус? Отправляю только статус.</p>
+    <p><span class="hl">DELETE</span> — удаляем. Тело обычно пустое.</p>
+    <pause class="pause">Пауза. Посмотреть на аудиторию.</pause>
+    <p>Теперь коды ответа. Они делятся на диапазоны. <span class="hl-g">2xx — всё хорошо</span>. <span class="hl-y">4xx — ошибка клиента</span>, то есть вы что-то сделали не так. <span class="hl-r">5xx — ошибка сервера</span>.</p>
+    <p>В нашем API: <span class="hl-g">200</span> — успешный GET, <span class="hl-g">201</span> — ресурс создан, <span class="hl-g">204</span> — удалено и тела в ответе нет. <span class="hl-y">401</span> — нет токена, <span class="hl-y">403</span> — токен есть, но нет прав, <span class="hl-y">404</span> — не найдено, <span class="hl-y">422</span> — невалидные данные.</p>
+    <question class="question">Какой код вернёт сервер если отправить POST /cards без токена?</question>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">06 / 13</span>
+    <span class="slide-title">Первый запрос: POST /auth/login</span>
+    <span class="slide-subtitle">демонстрация в Postman</span>
+  </div>
+  <div class="speech">
+    <action class="action">Открыть Postman, создать новый запрос</action>
+    <p>Открываем Postman. Создаём новый запрос. Первое что делаем — <span class="hl">выбираем метод POST</span> в выпадающем списке слева.</p>
+    <p>URL: <code>{{SERVER_URL}}/auth/login</code>. Пока просто вбейте полный адрес.</p>
+    <p>Дальше — <span class="hl">Body → raw → JSON</span>. Именно в таком порядке. Убедитесь что в выпадающем справа выбрано JSON, а не Text.</p>
+    <p>Вставляем тело:</p>
+    <p style="margin-left: 16px; color: var(--dim);">{ "username": "qa_student", "password": "test1234" }</p>
+    <p>Send. Смотрим ответ. <span class="hl-g">200 OK</span>, и в теле — <code>"token"</code>. Это JWT-токен, он действует 24 часа.</p>
+    <p><span class="note red">важно</span> Проверьте Headers — Content-Type должен быть <span class="hl">application/json</span>. Если забыть поставить JSON в Body, Postman отправит не то — и сервер вернёт 422.</p>
+    <p>Сейчас токен в ответе — просто текст. Каждый раз копировать его вручную — плохая идея. Сейчас увидим как это автоматизировать.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">07 / 13</span>
+    <span class="slide-title">Коллекции — порядок вместо хаоса</span>
+    <span class="slide-subtitle">структура проекта</span>
+  </div>
+  <div class="speech">
+    <p>Представьте: у вас 15 запросов. GET, POST, PATCH, негативные сценарии. Если каждый — отдельная вкладка без имён, это хаос. <span class="hl">Коллекция</span> — это папка с запросами, у которой есть структура.</p>
+    <p>Мы создадим коллекцию <span class="hl-p">QA Kanban API</span> и внутри три папки: <span class="hl">Auth</span>, <span class="hl">Cards</span> и <span class="hl">Negative</span>. Именно так, как показано на слайде.</p>
+    <action class="action">Показать: New Collection → дать имя → Add Folder</action>
+    <p>Зачем три папки? Auth — всё что связано с логином и регистрацией. Cards — CRUD-операции с карточками. Negative — запросы которые <span class="hl-y">должны упасть</span>, проверяем обработку ошибок.</p>
+    <p>Ещё одна мощная штука — <span class="hl">Collection Runner</span>. Выбираете папку, нажимаете Run — все запросы выполнятся по очереди. Это ваша мини-регрессия одной кнопкой.</p>
+    <p>И последнее: коллекция экспортируется в один JSON-файл. Можно передать коллеге, запустить в CI через Newman, сохранить в git. Это уже полноценный артефакт тестирования.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">08 / 13</span>
+    <span class="slide-title">Переменные — два вида</span>
+    <span class="slide-subtitle">Collection Variables vs Environments</span>
+  </div>
+  <div class="speech">
+    <p>Проблема: у вас в каждом запросе написан один и тот же URL. Поменялся адрес сервера — нужно обновить 15 мест. Это не дело. Решение — <span class="hl">переменные</span>.</p>
+    <p><span class="hl-p">Collection Variables</span> — переменные внутри коллекции. Мы используем четыре: <code>base_url</code>, <code>token</code>, <code>card_id</code>, <code>card_name</code>. Обращение к ним — двойные фигурные скобки: <code>{{base_url}}</code>.</p>
+    <action class="action">Показать: ПКМ на коллекции → Edit → Variables</action>
+    <p>Зайдите в Edit коллекции, вкладка Variables. Добавьте <code>base_url</code> со значением адреса сервера. Теперь во всех URL пишете <code>{{base_url}}/cards</code> — и менять нужно в одном месте.</p>
+    <p><span class="hl-y">Environments</span> — следующий уровень. Нужны когда у вас несколько стендов: разработка, тестовый, продакшн. Переключаете Environment — и все переменные меняются разом. <span class="hl">Для сегодняшней задачи нам хватит Collection Variables</span>.</p>
+    <question class="question">Где в Postman посмотреть текущее значение переменной {{token}} в реальном времени?</question>
+    <p>Правильно — в Edit коллекции → Variables. Там колонка Current Value обновляется после каждого запроса.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">09 / 13</span>
+    <span class="slide-title">Tests &amp; Pre-request Scripts</span>
+    <span class="slide-subtitle">автоматизация внутри Postman</span>
+  </div>
+  <div class="speech">
+    <p>Вот где начинается настоящая магия. В каждом запросе есть две вкладки для кода: <span class="hl">Pre-request Script</span> и <span class="hl">Tests</span>.</p>
+    <p><span class="hl-p">Pre-request Script</span> выполняется <span class="hl">до</span> отправки запроса. Используем его чтобы сгенерировать уникальное имя карточки:</p>
+    <p style="margin-left: 16px; color: var(--dim);">const name = "Card_" + Date.now();<br>pm.collectionVariables.set("card_name", name);</p>
+    <p><code>Date.now()</code> возвращает timestamp в миллисекундах — гарантированно уникальное число. Теперь каждый POST /cards создаёт карточку с уникальным именем, тесты не конфликтуют.</p>
+    <p><span class="hl-g">Tests Script</span> выполняется <span class="hl">после</span> получения ответа. Добавляем в POST /auth/login:</p>
+    <p style="margin-left: 16px; color: var(--dim);">pm.test("200 OK", () => pm.response.to.have.status(200));<br>const token = pm.response.json().token;<br>pm.collectionVariables.set("token", token);</p>
+    <p>Теперь после логина токен <span class="hl-g">автоматически сохраняется</span> в переменную. Все следующие запросы просто используют <code>{{token}}</code> — ничего копировать не нужно.</p>
+    <p>То же самое для POST /cards — сохраняем <code>{{card_id}}</code>. И тогда GET/PATCH/DELETE используют этот ID автоматически.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">10 / 13</span>
+    <span class="slide-title">Query Parameters</span>
+    <span class="slide-subtitle">фильтрация данных</span>
+  </div>
+  <div class="speech">
+    <p>Мы добавили в <code>GET /cards</code> шесть query-параметров. Давайте посмотрим что это даёт тестировщику.</p>
+    <p>Параметры передаются в URL после знака <span class="hl">?</span>, разделяются амперсандом. Например: <code>/cards?status=todo&search=баг&limit=5</code>.</p>
+    <p>В Postman это удобнее делать через вкладку <span class="hl-p">Params</span> — вписываете ключ и значение в таблицу, Postman сам собирает строку URL. Каждый параметр можно включить или отключить галочкой — удобно для изоляции.</p>
+    <pause class="pause">Показать в Postman вкладку Params.</pause>
+    <p>Пройдёмся по каждому. <span class="hl">search</span> — текстовый поиск по title и description, регистр не важен. <span class="hl">status</span> — фильтр по колонке, только todo, in_progress или done. <span class="hl">sort</span> и <span class="hl">order</span> — управляют порядком: сортировать по дате и показывать новые сверху.</p>
+    <p><span class="hl">limit</span> и <span class="hl">offset</span> — пагинация. <code>limit=5&offset=0</code> — первые пять. <code>limit=5&offset=5</code> — следующие пять. Это важно когда карточек много и нужно проверить что каждая страница отдаётся корректно.</p>
+    <question class="question">Что вернёт сервер если передать <code>?status=invalid_status</code>?</question>
+    <p>Правильно — <span class="hl-r">422 Unprocessable</span>. Сервер валидирует значение через enum. Это хороший негативный кейс: проверьте что невалидный статус отклоняется, а не игнорируется.</p>
+    <p>Ещё один интересный кейс: <code>?sort=foo</code> — несуществующее поле. Сервер должен вернуть 422 с описанием ошибки. Если бы валидации не было — мог бы упасть с 500.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">11 / 13</span>
+    <span class="slide-title">Полный флоу: Login → Create → Verify</span>
+    <span class="slide-subtitle">демонстрация всего пути</span>
+  </div>
+  <div class="speech">
+    <action class="action">Открыть Postman, показать весь флоу живьём</action>
+    <p>Покажу весь путь целиком. Это именно то, что вы будете делать на практике.</p>
+    <p><span class="hl">Шаг 1</span> — POST /auth/login. Отправляем. <span class="hl-g">200 OK</span>. Tests-скрипт сохранил токен в <code>{{token}}</code>. Проверяем в Variables — значение появилось.</p>
+    <p><span class="hl">Шаг 2</span> — POST /cards. Authorization: Bearer <code>{{token}}</code>. Pre-request сгенерировал имя. Отправляем. Ожидаем <span class="hl-g">201 Created</span>. ID сохранился в <code>{{card_id}}</code>.</p>
+    <action class="action">Переключиться в браузер, открыть SERVER_URL, нажать Обновить</action>
+    <p><span class="hl">Шаг 3</span> — Открываем браузер, нажимаем «Обновить». <span class="hl-g">Карточка появилась в колонке To Do.</span> Без UI. Без формы. Через API.</p>
+    <p>Это момент который обычно производит впечатление. Вы напрямую записали данные в базу.</p>
+    <p><span class="hl">Шаг 4</span> — PATCH /cards/<code>{{card_id}}</code> с телом <code>{"status": "in_progress"}</code>. Обновляем доску — карточка переехала.</p>
+    <p><span class="hl">Шаг 5</span> — GET /cards/<code>{{card_id}}</code>. Убеждаемся что данные в базе соответствуют тому что мы ожидаем. Тест проверяет что ID совпадает.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">12 / 13</span>
+    <span class="slide-title">Практика</span>
+    <span class="slide-subtitle">самостоятельная работа</span>
+  </div>
+  <div class="speech">
+    <p>Теперь ваша очередь. Создаёте коллекцию с нуля сами.</p>
+    <p><span class="hl">Задание 1</span> — зарегистрируйте свой аккаунт через POST /auth/register. Придумайте уникальный username. Добавьте Tests-скрипт который сохраняет токен. Это базовое задание.</p>
+    <p><span class="hl">Задание 2</span> — создайте карточку через POST /cards. Используйте Pre-request для уникального имени. Убедитесь что токен подставляется из переменной.</p>
+    <p><span class="hl">Задание 3</span> — откройте доску в браузере и нажмите «Обновить». Ваша карточка должна появиться. Это финальная цель.</p>
+    <p><span class="hl">Задание 4</span> — проверьте GET /cards/<code>{{card_id}}</code>. Добавьте тест который проверяет что ID в ответе совпадает с сохранённым.</p>
+    <p style="color: var(--dim); font-size: 13px;"><span class="note">бонус</span> Задания 5 и 6 — для тех кто сделал базовое. PATCH → done, потом DELETE. И папка Negative: запросы без токена, с чужим ID, с невалидным статусом.</p>
+    <pause class="pause">Дать время на практику. Ходить по аудитории, помогать.</pause>
+    <p>Если застряли — откройте Swagger по адресу <code>{{SERVER_URL}}/docs</code>. Там все эндпоинты с примерами запросов и ответов, можно делать запросы прямо в браузере.</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════ -->
+<div class="slide-block">
+  <div class="slide-header">
+    <span class="slide-num">13 / 13</span>
+    <span class="slide-title">Итоги</span>
+    <span class="slide-subtitle">закрытие дня</span>
+  </div>
+  <div class="speech">
+    <p>Смотрите что вы теперь умеете.</p>
+    <p><span class="hl">DevTools</span> — читать Network вкладку, находить токен в Local Storage, копировать запрос как cURL.</p>
+    <p><span class="hl">HTTP и Postman</span> — GET, POST, PATCH, PUT, DELETE. Понимаете что означает каждый статус-код. Bearer-авторизация — не загадка.</p>
+    <p><span class="hl">Коллекции</span> — структурированные запросы, Collection Runner для мини-регрессии, экспорт в JSON.</p>
+    <p><span class="hl">Переменные и скрипты</span> — автоматическое сохранение токена, генерация уникальных данных, проверки после каждого запроса.</p>
+    <pause class="pause">Небольшая пауза.</pause>
+    <p>Главная мысль дня: <span class="hl-p">если интерфейс говорит "Ошибка" — API точно скажет почему.</span> Теперь у вас есть инструмент чтобы это выяснить.</p>
+    <p>Адрес сервера — <code>{{SERVER_URL}}</code>. Swagger с возможностью делать запросы прямо в браузере — <code>{{SERVER_URL}}/docs</code>.</p>
+    <p>Вопросы?</p>
+  </div>
+</div>
+
+
+</body>
+</html>

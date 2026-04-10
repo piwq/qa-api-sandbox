@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>День 4 — DevTools + Postman</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Unbounded:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0c10;
+    --surface:  #111318;
+    --border:   #1e2330;
+    --accent:   #ff6b35;
+    --accent2:  #00d4aa;
+    --accent3:  #7b61ff;
+    --muted:    #4a5568;
+    --text:     #e2e8f0;
+    --text-dim: #718096;
+    --green:    #48bb78;
+    --red:      #fc8181;
+    --yellow:   #f6e05e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html {
+    scroll-snap-type: y mandatory;
+    overflow-y: scroll;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    cursor: none;
+  }
+
+  /* custom cursor */
+  .cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    mix-blend-mode: screen;
+    transition: transform 0.1s;
+  }
+  .cursor-ring {
+    position: fixed;
+    width: 36px; height: 36px;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.5;
+    transition: all 0.15s ease;
+  }
+
+  /* slide base */
+  .slide {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 60px 80px;
+  }
+
+  /* noise texture overlay */
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .slide > * { position: relative; z-index: 1; }
+
+  /* slide number */
+  .slide-num {
+    position: absolute;
+    bottom: 32px;
+    right: 40px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+  }
+
+  /* progress bar */
+  #progress {
+    position: fixed;
+    left: 0; top: 0;
+    width: 3px;
+    height: 0%;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+    z-index: 1000;
+    transition: height 0.3s ease;
+  }
+
+  /* nav dots */
+  #nav-dots {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 1000;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .dot.active {
+    background: var(--accent);
+    height: 20px;
+    border-radius: 3px;
+  }
+
+  /* ===== SLIDE 1: TITLE ===== */
+  .slide-title {
+    background: var(--bg);
+    flex-direction: column;
+    text-align: center;
+  }
+  .slide-title .day-label {
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+  }
+  .slide-title .day-label::before,
+  .slide-title .day-label::after {
+    content: '';
+    width: 40px;
+    height: 1px;
+    background: var(--accent);
+  }
+  .slide-title h1 {
+    font-family: 'Unbounded', sans-serif;
+    font-size: clamp(40px, 6vw, 88px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .slide-title h1 .line1 { color: var(--text); }
+  .slide-title h1 .line2 {
+    color: var(--accent);
+    -webkit-text-stroke: 0px;
+  }
+  .slide-title h1 .line3 {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--accent2);
+  }
+  .slide-title .subtitle {
+    margin-top: 32px;
+    font-size: 14px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+  .grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity: 0.4;
+  }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+  }
+  .orb-1 { width: 400px; height: 400px; background: rgba(255,107,53,0.12); top: -100px; right: -100px; }
+  .orb-2 { width: 300px; height: 300px; background: rgba(0,212,170,0.08); bottom: -50px; left: -50px; }
+
+  /* ===== SLIDE 2: AGENDA ===== */
+  .slide-agenda { background: var(--bg); align-items: flex-start; }
+  .agenda-wrap { width: 100%; max-width: 1000px; margin: 0 auto; }
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+  .agenda-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .agenda-item {
+    display: grid;
+    grid-template-columns: 60px 1fr 100px;
+    align-items: center;
+    padding: 20px 24px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: all 0.2s;
+    cursor: default;
+    gap: 24px;
+  }
+  .agenda-item:hover { border-color: var(--accent); background: #161922; }
+  .agenda-item .num {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .agenda-item .title { font-size: 15px; color: var(--text); font-weight: 600; }
+  .agenda-item .title small { display: block; font-size: 11px; color: var(--text-dim); font-weight: 400; margin-top: 2px; }
+  .agenda-item .time { font-size: 11px; color: var(--accent2); text-align: right; }
+
+  /* ===== SLIDE 3: BRIDGE ===== */
+  .slide-bridge { background: var(--bg); }
+  .bridge-wrap { width: 100%; max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .bridge-col h2 {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 32px;
+    line-height: 1.2;
+  }
+  .bridge-col h2 span { color: var(--accent); }
+  .check-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .check-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .check-list li .ico { color: var(--accent2); flex-shrink: 0; margin-top: 1px; }
+
+  .bridge-question {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    padding: 20px 24px;
+    border-radius: 0 4px 4px 0;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  .bridge-question .q-label { font-size: 10px; letter-spacing: 0.3em; color: var(--accent3); margin-bottom: 8px; }
+
+  .insight-box {
+    background: rgba(255,107,53,0.06);
+    border: 1px solid rgba(255,107,53,0.3);
+    padding: 20px 24px;
+    margin-top: 24px;
+  }
+  .insight-box .label { font-size: 10px; letter-spacing: 0.3em; color: var(--accent); margin-bottom: 8px; }
+  .insight-box p { font-size: 13px; line-height: 1.6; color: var(--text); }
+
+  /* ===== SLIDE 4: API BASICS ===== */
+  .slide-api { background: var(--bg); }
+  .api-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .api-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 40px; }
+  .api-wrap h2 span { color: var(--accent2); }
+  .methods-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 40px; }
+  .method-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 12px;
+    text-align: center;
+    transition: transform 0.2s;
+  }
+  .method-card:hover { transform: translateY(-4px); }
+  .method-card .method { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .method-card .desc { font-size: 10px; color: var(--text-dim); }
+  .method-card.get .method { color: var(--accent2); }
+  .method-card.post .method { color: var(--green); }
+  .method-card.put .method { color: var(--yellow); }
+  .method-card.patch .method { color: var(--accent); }
+  .method-card.delete .method { color: var(--red); }
+
+  .status-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .status-badge {
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .status-badge small { font-size: 10px; font-weight: 400; opacity: 0.7; }
+  .s200 { color: var(--accent2); border-color: rgba(0,212,170,0.3); background: rgba(0,212,170,0.05); }
+  .s201 { color: var(--green); border-color: rgba(72,187,120,0.3); background: rgba(72,187,120,0.05); }
+  .s400 { color: var(--yellow); border-color: rgba(246,224,94,0.3); background: rgba(246,224,94,0.05); }
+  .s401 { color: var(--accent); border-color: rgba(255,107,53,0.3); background: rgba(255,107,53,0.05); }
+  .s403 { color: var(--accent); border-color: rgba(255,107,53,0.3); background: rgba(255,107,53,0.05); }
+  .s404 { color: var(--red); border-color: rgba(252,129,129,0.3); background: rgba(252,129,129,0.05); }
+  .s500 { color: var(--red); border-color: rgba(252,129,129,0.3); background: rgba(252,129,129,0.05); }
+
+  /* ===== SLIDE 5: POSTMAN UI ===== */
+  .slide-postman { background: var(--bg); }
+  .pm-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .pm-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 40px; }
+  .pm-wrap h2 span { color: var(--accent); }
+
+  .pm-window {
+    background: #1e1e2e;
+    border: 1px solid #2d2d44;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 12px;
+  }
+  .pm-titlebar {
+    background: #16162a;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid #2d2d44;
+  }
+  .pm-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .pm-dot.r { background: #ff5f57; }
+  .pm-dot.y { background: #febc2e; }
+  .pm-dot.g { background: #28c840; }
+  .pm-titlebar span { margin-left: 8px; color: #6b6b8a; font-size: 11px; }
+
+  .pm-url-bar {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    gap: 12px;
+    border-bottom: 1px solid #2d2d44;
+    background: #18182c;
+  }
+  .pm-method {
+    background: rgba(72,187,120,0.15);
+    color: var(--green);
+    padding: 4px 10px;
+    font-weight: 700;
+    font-size: 11px;
+    border: 1px solid rgba(72,187,120,0.3);
+    border-radius: 3px;
+  }
+  .pm-url {
+    flex: 1;
+    background: #0e0e1c;
+    border: 1px solid #2d2d44;
+    border-radius: 4px;
+    padding: 7px 12px;
+    color: var(--accent2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .pm-send {
+    background: var(--accent);
+    color: white;
+    padding: 7px 20px;
+    border: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    border-radius: 3px;
+  }
+
+  .pm-tabs {
+    display: flex;
+    border-bottom: 1px solid #2d2d44;
+    background: #18182c;
+  }
+  .pm-tab {
+    padding: 8px 16px;
+    font-size: 11px;
+    color: #6b6b8a;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .pm-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .pm-body { padding: 16px; min-height: 80px; }
+  .pm-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pm-kv-row { display: contents; }
+  .pm-key, .pm-val {
+    background: #0e0e1c;
+    border: 1px solid #2d2d44;
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 2px;
+    color: #a0a0c0;
+  }
+  .pm-key { color: var(--accent2); }
+
+  /* steps */
+  .steps-list { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .step .sn {
+    width: 22px; height: 22px;
+    background: var(--accent);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* ===== SLIDE 6: COLLECTIONS ===== */
+  .slide-collections { background: var(--bg); }
+  .col-wrap { width: 100%; max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: start; }
+  .col-left h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .col-left h2 span { color: var(--accent2); }
+  .col-left .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 32px; }
+
+  .tree {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .tree-item { display: flex; align-items: center; gap: 8px; }
+  .tree-item .ico { flex-shrink: 0; }
+  .tree-item.folder { color: var(--yellow); font-weight: 600; }
+  .tree-item.file { color: var(--text-dim); padding-left: 20px; }
+  .tree-item.file:hover { color: var(--text); }
+  .tree-item .method-tag {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-weight: 700;
+  }
+  .tag-get { background: rgba(0,212,170,0.15); color: var(--accent2); }
+  .tag-post { background: rgba(72,187,120,0.15); color: var(--green); }
+  .tag-delete { background: rgba(252,129,129,0.15); color: var(--red); }
+
+  .why-list { display: flex; flex-direction: column; gap: 12px; }
+  .why-item {
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .why-item strong { color: var(--accent2); display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: 0.1em; }
+
+  /* ===== SLIDE 7: ENVIRONMENTS ===== */
+  .slide-env { background: var(--bg); }
+  .env-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .env-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .env-wrap h2 span { color: var(--accent3); }
+  .env-wrap .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 40px; }
+
+  .env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+
+  .env-table {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .env-table-header {
+    background: #161922;
+    padding: 10px 16px;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--accent3);
+    display: flex; gap: 8px; align-items: center;
+  }
+  .env-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .env-cell {
+    padding: 10px 16px;
+    border-right: 1px solid var(--border);
+  }
+  .env-cell:last-child { border-right: none; }
+  .env-key { color: var(--accent3); }
+  .env-val { color: var(--accent2); }
+  .env-val.empty { color: var(--muted); font-style: italic; }
+
+  .usage-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+  }
+  .usage-block .u-title { font-size: 10px; letter-spacing: 0.3em; color: var(--accent3); margin-bottom: 16px; }
+  .url-example {
+    background: #0e0e1c;
+    border: 1px solid #2d2d44;
+    padding: 12px 16px;
+    font-size: 12px;
+    margin-bottom: 8px;
+    border-radius: 3px;
+  }
+  .url-example .var { color: var(--accent3); }
+  .url-example .path { color: var(--text-dim); }
+
+  .env-tip {
+    background: rgba(123,97,255,0.06);
+    border: 1px solid rgba(123,97,255,0.3);
+    padding: 16px 20px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 16px;
+    color: var(--text);
+  }
+  .env-tip .label { font-size: 10px; letter-spacing: 0.3em; color: var(--accent3); margin-bottom: 6px; }
+
+  .env-priority {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-top: 24px;
+  }
+  .prio-item {
+    flex: 1;
+    text-align: center;
+    padding: 12px 8px;
+    font-size: 10px;
+    border: 1px solid var(--border);
+  }
+  .prio-item .prio-name { color: var(--accent3); font-weight: 700; margin-bottom: 4px; }
+  .prio-item .prio-num { color: var(--text-dim); }
+  .prio-arrow { color: var(--muted); font-size: 16px; padding: 0 4px; }
+
+  /* ===== SLIDE 8: SCRIPTS ===== */
+  .slide-scripts { background: var(--bg); }
+  .scripts-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .scripts-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .scripts-wrap h2 span { color: var(--green); }
+  .scripts-wrap .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 40px; }
+
+  .scripts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .script-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .script-card-header {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .script-card-header .tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+  .pre-tag { background: rgba(123,97,255,0.2); color: var(--accent3); }
+  .test-tag { background: rgba(72,187,120,0.2); color: var(--green); }
+  .script-card-header .desc { font-size: 12px; color: var(--text-dim); }
+
+  pre.code {
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.8;
+    overflow-x: auto;
+    background: #0a0c12;
+  }
+  .kw { color: var(--accent3); }
+  .fn { color: var(--yellow); }
+  .str { color: var(--green); }
+  .cm { color: var(--muted); font-style: italic; }
+  .pm { color: var(--accent); }
+  .num { color: var(--accent2); }
+
+  /* ===== SLIDE 9: SCRIPT SAVE TOKEN ===== */
+  .slide-token { background: var(--bg); }
+  .token-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .token-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .token-wrap h2 span { color: var(--accent); }
+  .token-wrap .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 40px; }
+  .token-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+
+  .flow-steps { display: flex; flex-direction: column; gap: 0; }
+  .flow-step {
+    display: flex;
+    gap: 16px;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-top: none;
+    font-size: 12px;
+    line-height: 1.5;
+    align-items: flex-start;
+  }
+  .flow-step:first-child { border-top: 1px solid var(--border); }
+  .flow-step.highlight { background: rgba(255,107,53,0.05); border-color: rgba(255,107,53,0.3); }
+  .flow-step .step-num {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+    width: 24px;
+  }
+  .flow-step .step-text { color: var(--text-dim); }
+  .flow-step .step-text strong { color: var(--text); display: block; margin-bottom: 2px; font-size: 13px; }
+
+  /* ===== SLIDE 10: SCRIPT CHECKS ===== */
+  .slide-checks { background: var(--bg); }
+  .checks-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .checks-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .checks-wrap h2 span { color: var(--yellow); }
+  .checks-wrap .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 40px; }
+
+  /* ===== SLIDE 11: PRACTICE ===== */
+  .slide-practice { background: var(--bg); }
+  .practice-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+  .practice-wrap h2 { font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .practice-wrap h2 span { color: var(--accent2); }
+  .practice-wrap .tagline { font-size: 12px; color: var(--text-dim); margin-bottom: 40px; }
+
+  .tasks-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: border-color 0.2s;
+  }
+  .task-item:hover { border-color: var(--accent2); }
+  .task-item .task-num {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--border);
+    flex-shrink: 0;
+    line-height: 1;
+    min-width: 32px;
+  }
+  .task-item:hover .task-num { color: var(--accent2); }
+  .task-item .task-content { flex: 1; }
+  .task-item .task-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .task-item .task-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+  .task-item .task-badge {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    padding: 3px 8px;
+    border: 1px solid;
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+  .badge-base { color: var(--accent2); border-color: rgba(0,212,170,0.4); }
+  .badge-bonus { color: var(--accent3); border-color: rgba(123,97,255,0.4); }
+
+  /* ===== SLIDE 12: SUMMARY ===== */
+  .slide-summary { background: var(--bg); flex-direction: column; text-align: center; }
+  .summary-wrap { width: 100%; max-width: 900px; margin: 0 auto; }
+  .summary-title { font-family: 'Unbounded', sans-serif; font-size: 40px; font-weight: 900; margin-bottom: 48px; }
+  .summary-title span { color: var(--accent); }
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: left; margin-bottom: 48px; }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+  .summary-card .sc-icon { font-size: 24px; margin-bottom: 12px; }
+  .summary-card .sc-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .summary-card .sc-items { font-size: 11px; color: var(--text-dim); line-height: 1.8; }
+
+  .final-thought {
+    background: rgba(255,107,53,0.05);
+    border: 1px solid rgba(255,107,53,0.2);
+    padding: 24px 32px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text);
+    text-align: left;
+  }
+  .final-thought strong { color: var(--accent); }
+
+  /* animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .slide > * { animation: fadeUp 0.6s ease both; }
+
+  /* keyboard hint */
+  .kbd-hint {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    z-index: 100;
+    transition: opacity 0.5s;
+  }
+  .kbd {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div id="progress"></div>
+<div id="nav-dots"></div>
+<div class="kbd-hint" id="kbdHint">
+  <span class="kbd">↑↓</span> стрелки &nbsp;·&nbsp; <span class="kbd">Space</span> следующий слайд
+</div>
+
+<!-- ===== SLIDE 1: TITLE ===== -->
+<section class="slide slide-title" data-title="Заголовок">
+  <div class="grid-bg"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="day-label">День четвёртый — QA Intensive</div>
+  <h1>
+    <div class="line1">DevTools</div>
+    <div class="line2">+</div>
+    <div class="line3">Postman</div>
+  </h1>
+  <div class="subtitle">Создание карточки без интерфейса &nbsp;·&nbsp; Коллекции, окружения, скрипты</div>
+  <div class="slide-num">01 / 12</div>
+</section>
+
+<!-- ===== SLIDE 2: AGENDA ===== -->
+<section class="slide slide-agenda" data-title="План дня">
+  <div class="agenda-wrap">
+    <div class="section-label">// план дня</div>
+    <ul class="agenda-list">
+      <li class="agenda-item">
+        <span class="num">00</span>
+        <div class="title">Разогрев<small>Мост с Днём 3 — что мы видели в Network tab</small></div>
+        <span class="time">15 мин</span>
+      </li>
+      <li class="agenda-item">
+        <span class="num">01</span>
+        <div class="title">Введение в API<small>HTTP-методы, статус-коды, структура запроса</small></div>
+        <span class="time">25 мин</span>
+      </li>
+      <li class="agenda-item">
+        <span class="num">02</span>
+        <div class="title">Коллекции<small>Как организовывать запросы как QA-инженер</small></div>
+        <span class="time">20 мин</span>
+      </li>
+      <li class="agenda-item">
+        <span class="num">03</span>
+        <div class="title">Окружения<small>Переменные, base_url, токены без хардкода</small></div>
+        <span class="time">20 мин</span>
+      </li>
+      <li class="agenda-item">
+        <span class="num">04</span>
+        <div class="title">Скрипты<small>Tests и Pre-request: автоматизируем рутину</small></div>
+        <span class="time">30 мин</span>
+      </li>
+      <li class="agenda-item" style="border-left: 3px solid var(--accent2);">
+        <span class="num" style="color:var(--accent2)">05</span>
+        <div class="title" style="color:var(--text)">Практика<small style="color:var(--accent2)">Создание карточки без интерфейса — самостоятельно</small></div>
+        <span class="time" style="color:var(--accent2)">40 мин</span>
+      </li>
+    </ul>
+  </div>
+  <div class="slide-num">02 / 12</div>
+</section>
+
+<!-- ===== SLIDE 3: BRIDGE ===== -->
+<section class="slide slide-bridge" data-title="Мост с Днём 3">
+  <div class="bridge-wrap">
+    <div class="bridge-col">
+      <h2>Что вы уже<br><span>знаете</span></h2>
+      <ul class="check-list">
+        <li><span class="ico">✓</span> Открывали DevTools, смотрели вкладку Network</li>
+        <li><span class="ico">✓</span> Видели запросы, которые делает браузер</li>
+        <li><span class="ico">✓</span> Сравнивали поведение с макетами дизайнера</li>
+        <li><span class="ico">✓</span> Умеете писать тест-кейсы и баг-репорты</li>
+        <li><span class="ico">✓</span> Знаете техники тест-дизайна</li>
+      </ul>
+      <div class="insight-box">
+        <div class="label">// ключевая идея дня</div>
+        <p>Интерфейс — это просто <strong style="color:var(--accent)">обёртка</strong>. Под капотом всегда HTTP-запросы. QA тестирует и то, и другое.</p>
+      </div>
+    </div>
+    <div class="bridge-col">
+      <h2>Вопросы<br><span style="color:var(--accent3)">на разогрев</span></h2>
+      <div class="bridge-question">
+        <div class="q-label">// вопрос 1</div>
+        Когда вы вчера создавали карточку через интерфейс — что вы видели в Network tab? Какой метод, какой URL?
+      </div>
+      <div class="bridge-question">
+        <div class="q-label">// вопрос 2</div>
+        Как думаете — можно ли отправить этот запрос без браузера, без кнопки в интерфейсе?
+      </div>
+      <div class="bridge-question">
+        <div class="q-label">// демонстрация</div>
+        Создать карточку через UI → поймать запрос в Network → показать метод, URL, тело, ответ → «Вот это мы сейчас сделаем руками»
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">03 / 12</div>
+</section>
+
+<!-- ===== SLIDE 4: API BASICS ===== -->
+<section class="slide slide-api" data-title="Основы API">
+  <div class="api-wrap">
+    <div class="section-label">// блок 01 — введение в API</div>
+    <h2>HTTP-методы &<br><span>статус-коды</span></h2>
+    <div class="methods-grid">
+      <div class="method-card get">
+        <div class="method">GET</div>
+        <div class="desc">Получить данные</div>
+      </div>
+      <div class="method-card post">
+        <div class="method">POST</div>
+        <div class="desc">Создать запись</div>
+      </div>
+      <div class="method-card put">
+        <div class="method">PUT</div>
+        <div class="desc">Заменить целиком</div>
+      </div>
+      <div class="method-card patch">
+        <div class="method">PATCH</div>
+        <div class="desc">Изменить частично</div>
+      </div>
+      <div class="method-card delete">
+        <div class="method">DELETE</div>
+        <div class="desc">Удалить запись</div>
+      </div>
+    </div>
+    <div class="status-row">
+      <div class="status-badge s200">200 <small>OK</small></div>
+      <div class="status-badge s201">201 <small>Created</small></div>
+      <div class="status-badge s400">400 <small>Bad Request</small></div>
+      <div class="status-badge s401">401 <small>Unauthorized</small></div>
+      <div class="status-badge s403">403 <small>Forbidden</small></div>
+      <div class="status-badge s404">404 <small>Not Found</small></div>
+      <div class="status-badge s500">500 <small>Server Error</small></div>
+    </div>
+  </div>
+  <div class="slide-num">04 / 12</div>
+</section>
+
+<!-- ===== SLIDE 5: POSTMAN UI ===== -->
+<section class="slide slide-postman" data-title="Знакомство с Postman">
+  <div class="pm-wrap">
+    <div class="section-label">// блок 01 — знакомство с интерфейсом</div>
+    <h2>Первый запрос<br>в <span>Postman</span></h2>
+    <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:40px; align-items:start">
+      <div class="pm-window">
+        <div class="pm-titlebar">
+          <div class="pm-dot r"></div>
+          <div class="pm-dot y"></div>
+          <div class="pm-dot g"></div>
+          <span>Postman — QA День 4 — Карточки</span>
+        </div>
+        <div class="pm-url-bar">
+          <div class="pm-method">GET</div>
+          <div class="pm-url">{{base_url}}/api/cards/1</div>
+          <button class="pm-send">Send</button>
+        </div>
+        <div class="pm-tabs">
+          <div class="pm-tab active">Params</div>
+          <div class="pm-tab">Authorization</div>
+          <div class="pm-tab">Headers</div>
+          <div class="pm-tab">Body</div>
+          <div class="pm-tab">Tests</div>
+        </div>
+        <div class="pm-body">
+          <div class="pm-kv">
+            <div class="pm-key">Authorization</div>
+            <div class="pm-val">Bearer {{token}}</div>
+            <div class="pm-key">Content-Type</div>
+            <div class="pm-val">application/json</div>
+          </div>
+        </div>
+        <div style="border-top:1px solid #2d2d44; padding:12px 16px; background:#0a0c12;">
+          <div style="font-size:10px; color:#48bb78; margin-bottom:6px">● 200 OK &nbsp;·&nbsp; 142ms &nbsp;·&nbsp; 1.23 KB</div>
+          <pre style="font-size:11px; color:#a0a0c0; line-height:1.7; font-family:'JetBrains Mono',monospace">{
+  "id": 1,
+  "name": "Иванов Иван",
+  "phone": "+7 999 000-00-01"
+}</pre>
+        </div>
+      </div>
+      <div>
+        <div class="steps-list">
+          <div class="step"><span class="sn">1</span>Установить / открыть Postman</div>
+          <div class="step"><span class="sn">2</span>Создать новый запрос (кнопка +)</div>
+          <div class="step"><span class="sn">3</span>Выбрать метод GET</div>
+          <div class="step"><span class="sn">4</span>Вставить URL тестового стенда</div>
+          <div class="step"><span class="sn">5</span>Нажать Send → изучить Response</div>
+          <div class="step"><span class="sn">6</span>Разобрать вкладки: Params / Headers / Body / Authorization / Tests</div>
+        </div>
+        <div class="insight-box" style="margin-top:16px">
+          <div class="label">// что смотрим в Response</div>
+          <p style="font-size:12px">Статус-код · Время ответа · Тело (Body) · Заголовки (Headers)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">05 / 12</div>
+</section>
+
+<!-- ===== SLIDE 6: COLLECTIONS ===== -->
+<section class="slide slide-collections" data-title="Коллекции">
+  <div class="col-wrap">
+    <div class="col-left">
+      <div class="section-label">// блок 02</div>
+      <h2><span>Коллекции</span><br>= порядок</h2>
+      <p class="tagline">Как QA-инженер, а не хаотично</p>
+      <div class="tree">
+        <div class="tree-item folder">📁 QA День 4 — Карточки</div>
+        <div class="tree-item folder" style="padding-left:20px">📁 Авторизация</div>
+        <div class="tree-item file">
+          <span class="method-tag tag-post">POST</span> Получить токен
+        </div>
+        <div class="tree-item folder" style="padding-left:20px">📁 Карточки</div>
+        <div class="tree-item file">
+          <span class="method-tag tag-post">POST</span> Создать карточку
+        </div>
+        <div class="tree-item file">
+          <span class="method-tag tag-get">GET</span> Получить карточку
+        </div>
+        <div class="tree-item file">
+          <span class="method-tag tag-get">GET</span> Список карточек
+        </div>
+        <div class="tree-item file">
+          <span class="method-tag tag-delete">DEL</span> Удалить карточку
+        </div>
+      </div>
+    </div>
+    <div class="col-right" style="display:flex;flex-direction:column;gap:12px">
+      <div class="section-label">// зачем коллекции</div>
+      <div class="why-list">
+        <div class="why-item">
+          <strong>Хранить</strong>
+          Все запросы по фиче в одном месте. Не ищем в истории.
+        </div>
+        <div class="why-item">
+          <strong>Переиспользовать</strong>
+          Открыли проект через месяц — все запросы на месте, настроены.
+        </div>
+        <div class="why-item">
+          <strong>Запускать пачкой</strong>
+          Collection Runner — прогнать все запросы по порядку одной кнопкой.
+        </div>
+        <div class="why-item">
+          <strong>Делиться с командой</strong>
+          Экспорт JSON → коллега импортировал → работает сразу.
+        </div>
+      </div>
+      <div class="insight-box" style="margin-top:4px">
+        <div class="label">// правило</div>
+        <p style="font-size:12px">Сохранять запросы — это гигиена. Через неделю вы скажете себе спасибо.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">06 / 12</div>
+</section>
+
+<!-- ===== SLIDE 7: ENVIRONMENTS ===== -->
+<section class="slide slide-env" data-title="Окружения">
+  <div class="env-wrap">
+    <div class="section-label">// блок 03</div>
+    <h2>Окружения<br><span>(Environments)</span></h2>
+    <p class="tagline">Один запрос — три стенда. Меняем окружение, не трогаем запрос.</p>
+    <div class="env-grid">
+      <div>
+        <div class="env-table">
+          <div class="env-table-header">🌍 DEV — переменные окружения</div>
+          <div class="env-row">
+            <div class="env-cell env-key">base_url</div>
+            <div class="env-cell env-val">https://dev.example.com</div>
+          </div>
+          <div class="env-row">
+            <div class="env-cell env-key">token</div>
+            <div class="env-cell env-val empty">← заполнится скриптом</div>
+          </div>
+          <div class="env-row">
+            <div class="env-cell env-key">card_id</div>
+            <div class="env-cell env-val empty">← заполнится скриптом</div>
+          </div>
+        </div>
+        <div class="env-priority">
+          <div class="prio-item">
+            <div class="prio-name">Global</div>
+            <div class="prio-num">низший</div>
+          </div>
+          <div class="prio-arrow">→</div>
+          <div class="prio-item">
+            <div class="prio-name">Collection</div>
+            <div class="prio-num">средний</div>
+          </div>
+          <div class="prio-arrow">→</div>
+          <div class="prio-item" style="border-color:var(--accent3)">
+            <div class="prio-name" style="color:var(--accent3)">Environment</div>
+            <div class="prio-num">высший</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="usage-block">
+          <div class="u-title">// как использовать в запросах</div>
+          <div class="url-example">
+            <span class="var">{{base_url}}</span><span class="path">/api/cards</span>
+          </div>
+          <div class="url-example">
+            Authorization: Bearer <span class="var">{{token}}</span>
+          </div>
+          <div class="url-example">
+            <span class="path">/api/cards/</span><span class="var">{{card_id}}</span>
+          </div>
+          <div class="env-tip">
+            <div class="label">// типичная ошибка новичка</div>
+            Токен скопировали вручную в заголовок → назавтра протух → всё сломалось. Переменные + скрипт решают это навсегда.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">07 / 12</div>
+</section>
+
+<!-- ===== SLIDE 8: SCRIPTS INTRO ===== -->
+<section class="slide slide-scripts" data-title="Скрипты — введение">
+  <div class="scripts-wrap">
+    <div class="section-label">// блок 04 — скрипты</div>
+    <h2>Tests &<br>Pre-request <span>Scripts</span></h2>
+    <p class="tagline">Автоматизируем рутину и добавляем проверки прямо в запрос</p>
+    <div class="scripts-grid">
+      <div class="script-card">
+        <div class="script-card-header">
+          <span class="tag pre-tag">Pre-request Script</span>
+          <span class="desc">выполняется ДО отправки</span>
+        </div>
+        <pre class="code"><span class="cm">// Генерируем уникальное имя</span>
+<span class="kw">const</span> timestamp = <span class="kw">new</span> <span class="fn">Date</span>().<span class="fn">getTime</span>();
+<span class="pm">pm</span>.environment.<span class="fn">set</span>(
+  <span class="str">'card_name'</span>,
+  <span class="str">'Тест-карточка-'</span> + timestamp
+);</pre>
+      </div>
+      <div class="script-card">
+        <div class="script-card-header">
+          <span class="tag test-tag">Tests</span>
+          <span class="desc">выполняется ПОСЛЕ ответа</span>
+        </div>
+        <pre class="code"><span class="cm">// Проверяем статус</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">'Статус 201'</span>, () => {
+  <span class="pm">pm</span>.response.to.have.<span class="fn">status</span>(<span class="num">201</span>);
+});
+
+<span class="cm">// Сохраняем id</span>
+<span class="kw">const</span> body = <span class="pm">pm</span>.response.<span class="fn">json</span>();
+<span class="pm">pm</span>.environment.<span class="fn">set</span>(<span class="str">'card_id'</span>, body.id);</pre>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:16px">
+      <div class="why-item" style="border-left-color:var(--green)">
+        <strong style="color:var(--green)">Проверять статус-код</strong>
+        Убедиться что сервер вернул ожидаемый код
+      </div>
+      <div class="why-item" style="border-left-color:var(--accent3)">
+        <strong style="color:var(--accent3)">Проверять тело ответа</strong>
+        Структура, поля, значения совпадают с ожидаемыми
+      </div>
+      <div class="why-item" style="border-left-color:var(--accent)">
+        <strong style="color:var(--accent)">Сохранять данные</strong>
+        Токен, ID созданного объекта → в переменную
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">08 / 12</div>
+</section>
+
+<!-- ===== SLIDE 9: SCRIPT TOKEN ===== -->
+<section class="slide slide-token" data-title="Скрипт: сохранение токена">
+  <div class="token-wrap">
+    <div class="section-label">// блок 04 — шаг 1</div>
+    <h2>Сохраняем <span>токен</span><br>автоматически</h2>
+    <p class="tagline">Запрос авторизации → Tests → токен попадает в переменную</p>
+    <div class="token-grid">
+      <div>
+        <div class="flow-steps">
+          <div class="flow-step">
+            <span class="step-num">1</span>
+            <div class="step-text"><strong>POST /auth/login</strong>Отправляем логин и пароль в теле запроса</div>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">2</span>
+            <div class="step-text"><strong>Сервер возвращает 200 + токен</strong>В теле ответа есть поле token</div>
+          </div>
+          <div class="flow-step highlight">
+            <span class="step-num">3</span>
+            <div class="step-text"><strong>Tests-скрипт читает токен</strong>И кладёт его в <code style="color:var(--accent3)">{{token}}</code> окружения</div>
+          </div>
+          <div class="flow-step">
+            <span class="step-num">4</span>
+            <div class="step-text"><strong>Все следующие запросы</strong>Используют <code style="color:var(--accent3)">{{token}}</code> — ничего не копируем руками</div>
+          </div>
+        </div>
+      </div>
+      <div class="script-card">
+        <div class="script-card-header">
+          <span class="tag test-tag">Tests — POST /auth/login</span>
+        </div>
+        <pre class="code"><span class="cm">// 1. Проверяем что авторизация прошла</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">'Статус 200'</span>, <span class="kw">function</span>() {
+  <span class="pm">pm</span>.response.to.have.<span class="fn">status</span>(<span class="num">200</span>);
+});
+
+<span class="cm">// 2. Сохраняем токен в переменную окружения</span>
+<span class="kw">const</span> response = <span class="pm">pm</span>.response.<span class="fn">json</span>();
+<span class="pm">pm</span>.environment.<span class="fn">set</span>(<span class="str">'token'</span>, response.token);
+
+<span class="cm">// 3. Можно вывести в консоль для отладки</span>
+console.<span class="fn">log</span>(<span class="str">'Токен сохранён:'</span>, response.token);</pre>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">09 / 12</div>
+</section>
+
+<!-- ===== SLIDE 10: SCRIPT CHECKS ===== -->
+<section class="slide slide-checks" data-title="Скрипт: проверка карточки">
+  <div class="checks-wrap">
+    <div class="section-label">// блок 04 — шаг 2</div>
+    <h2>Проверяем<br>создание <span>карточки</span></h2>
+    <p class="tagline">POST /cards — три проверки + сохранение id для дальнейших запросов</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:32px">
+      <div class="script-card">
+        <div class="script-card-header">
+          <span class="tag pre-tag">Pre-request — POST /cards</span>
+        </div>
+        <pre class="code"><span class="cm">// Генерируем уникальное имя</span>
+<span class="cm">// чтобы каждый запуск был уникальным</span>
+<span class="kw">const</span> ts = <span class="kw">new</span> <span class="fn">Date</span>().<span class="fn">getTime</span>();
+<span class="pm">pm</span>.environment.<span class="fn">set</span>(
+  <span class="str">'card_name'</span>,
+  <span class="str">'Тест-карточка-'</span> + ts
+);</pre>
+      </div>
+      <div class="script-card">
+        <div class="script-card-header">
+          <span class="tag test-tag">Tests — POST /cards</span>
+        </div>
+        <pre class="code"><span class="cm">// Статус 201 = Created</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">'Карточка создана — 201'</span>, () => {
+  <span class="pm">pm</span>.response.to.have.<span class="fn">status</span>(<span class="num">201</span>);
+});
+
+<span class="cm">// В ответе есть id</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">'Есть id карточки'</span>, () => {
+  <span class="kw">const</span> body = <span class="pm">pm</span>.response.<span class="fn">json</span>();
+  <span class="pm">pm</span>.expect(body).to.have.property(<span class="str">'id'</span>);
+});
+
+<span class="cm">// Имя совпадает с отправленным</span>
+<span class="pm">pm</span>.<span class="fn">test</span>(<span class="str">'Имя карточки совпадает'</span>, () => {
+  <span class="kw">const</span> body = <span class="pm">pm</span>.response.<span class="fn">json</span>();
+  <span class="pm">pm</span>.expect(body.name).to.eql(
+    <span class="pm">pm</span>.environment.<span class="fn">get</span>(<span class="str">'card_name'</span>)
+  );
+});
+
+<span class="cm">// Сохраняем id для следующих запросов</span>
+<span class="pm">pm</span>.environment.<span class="fn">set</span>(<span class="str">'card_id'</span>,
+  <span class="pm">pm</span>.response.<span class="fn">json</span>().id
+);</pre>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">10 / 12</div>
+</section>
+
+<!-- ===== SLIDE 11: PRACTICE ===== -->
+<section class="slide slide-practice" data-title="Практика">
+  <div class="practice-wrap">
+    <div class="section-label">// блок 05 — самостоятельная работа</div>
+    <h2>Создание карточки<br>без <span>интерфейса</span></h2>
+    <p class="tagline">40 минут. Работаем самостоятельно. Задавайте вопросы — буду ходить и смотреть.</p>
+    <div class="tasks-list">
+      <div class="task-item">
+        <div class="task-num">01</div>
+        <div class="task-content">
+          <div class="task-title">Создать коллекцию</div>
+          <div class="task-desc">Назвать своим именем. Добавить папки: «Авторизация» и «Карточки»</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">02</div>
+        <div class="task-content">
+          <div class="task-title">Настроить окружение DEV</div>
+          <div class="task-desc">Переменная base_url = адрес тестового стенда. Переменная token — пустая.</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">03</div>
+        <div class="task-content">
+          <div class="task-title">Запрос авторизации + скрипт</div>
+          <div class="task-desc">POST /auth/login. В Tests: проверить статус 200, сохранить token в переменную</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item">
+        <div class="task-num">04</div>
+        <div class="task-content">
+          <div class="task-title">Запрос создания карточки</div>
+          <div class="task-desc">POST /cards. Pre-request: сгенерировать уникальное имя. Tests: статус 201, наличие id, совпадение имени. Сохранить card_id.</div>
+        </div>
+        <div class="task-badge badge-base">BASE</div>
+      </div>
+      <div class="task-item" style="border-color:rgba(123,97,255,0.3); background:rgba(123,97,255,0.03)">
+        <div class="task-num" style="color:var(--accent3)">05</div>
+        <div class="task-content">
+          <div class="task-title">GET карточки по card_id</div>
+          <div class="task-desc">Убедиться что карточка реально создалась. Проверить имя и статус 200.</div>
+        </div>
+        <div class="task-badge badge-bonus">BONUS</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">11 / 12</div>
+</section>
+
+<!-- ===== SLIDE 12: SUMMARY ===== -->
+<section class="slide slide-summary" data-title="Итог">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="grid-bg"></div>
+  <div class="summary-wrap">
+    <div class="summary-title">Что вы умеете<br>теперь <span>←</span></div>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="sc-icon">📦</div>
+        <div class="sc-title">Коллекции</div>
+        <div class="sc-items">
+          Организовывать запросы<br>
+          Группировать по фиче<br>
+          Экспортировать / шарить
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">🌍</div>
+        <div class="sc-title">Окружения</div>
+        <div class="sc-items">
+          Переменные: base_url, token<br>
+          Переключать dev / staging<br>
+          Не хардкодить данные
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-icon">⚙️</div>
+        <div class="sc-title">Скрипты</div>
+        <div class="sc-items">
+          Pre-request: готовим данные<br>
+          Tests: проверяем ответ<br>
+          Сохраняем id, token авто
+        </div>
+      </div>
+    </div>
+    <div class="final-thought">
+      <strong>Чек-листы и тест-кейсы</strong> — это ЧТО проверять.<br>
+      <strong>DevTools и Postman</strong> — это КАК проверять <em>глубже</em>.<br><br>
+      Когда статус 200, но данные в ответе неправильные — это баг, который UI может скрывать.
+    </div>
+  </div>
+  <div class="slide-num">12 / 12</div>
+</section>
+
+<script>
+  // cursor
+  const cursor = document.getElementById('cursor');
+  const ring = document.getElementById('cursorRing');
+  document.addEventListener('mousemove', e => {
+    cursor.style.left = e.clientX - 6 + 'px';
+    cursor.style.top = e.clientY - 6 + 'px';
+    ring.style.left = e.clientX - 18 + 'px';
+    ring.style.top = e.clientY - 18 + 'px';
+  });
+
+  // nav dots & progress
+  const slides = document.querySelectorAll('.slide');
+  const dotsContainer = document.getElementById('nav-dots');
+  const progressBar = document.getElementById('progress');
+  const kbdHint = document.getElementById('kbdHint');
+
+  slides.forEach((slide, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 0 ? ' active' : '');
+    dot.title = slide.dataset.title || '';
+    dot.addEventListener('click', () => {
+      slide.scrollIntoView({ behavior: 'smooth' });
+    });
+    dotsContainer.appendChild(dot);
+  });
+
+  const dots = document.querySelectorAll('.dot');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const idx = Array.from(slides).indexOf(entry.target);
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        const progress = ((idx + 1) / slides.length) * 100;
+        progressBar.style.height = progress + '%';
+      }
+    });
+  }, { threshold: 0.5 });
+
+  slides.forEach(s => observer.observe(s));
+
+  // keyboard navigation
+  document.addEventListener('keydown', e => {
+    const currentIdx = Array.from(dots).findIndex(d => d.classList.contains('active'));
+    if (e.key === 'ArrowDown' || e.key === 'Space' || e.key === 'PageDown') {
+      e.preventDefault();
+      if (currentIdx < slides.length - 1) slides[currentIdx + 1].scrollIntoView({ behavior: 'smooth' });
+    }
+    if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+      e.preventDefault();
+      if (currentIdx > 0) slides[currentIdx - 1].scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+
+  // hide hint after 4s
+  setTimeout(() => { kbdHint.style.opacity = '0'; }, 4000);
+</script>
+</body>
+</html>

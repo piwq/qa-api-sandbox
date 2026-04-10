@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:,">
+  <title>QA Kanban Board</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #1a1d27;
+      border-bottom: 1px solid #2d3148;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header h1 { font-size: 16px; font-weight: 600; letter-spacing: .5px; color: #a78bfa; }
+    #auth-status { font-size: 12px; color: #64748b; }
+    #auth-status span.ok  { color: #34d399; }
+    #auth-status span.err { color: #f87171; }
+
+    /* ── Auth panel ── */
+    #auth-panel {
+      max-width: 360px;
+      margin: 72px auto 0;
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #2d3148;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px;
+      background: none;
+      border: none;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color .15s, background .15s;
+    }
+    .tab-btn.active {
+      color: #a78bfa;
+      background: #0f1117;
+      border-bottom: 2px solid #7c3aed;
+    }
+    .tab-content { padding: 28px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .tab-content p {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 18px;
+      line-height: 1.6;
+    }
+    .tab-content label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .tab-content input {
+      width: 100%;
+      padding: 9px 12px;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 6px;
+      color: #e2e8f0;
+      font-size: 13px;
+      margin-bottom: 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .tab-content input:focus { border-color: #7c3aed; }
+    .tab-content button.submit-btn {
+      width: 100%;
+      padding: 10px;
+      background: #7c3aed;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .tab-content button.submit-btn:hover { background: #6d28d9; }
+    .form-error {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #f87171;
+      min-height: 16px;
+    }
+
+    /* ── Board ── */
+    #board-section { display: none; padding: 24px; }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .board-header h2 { font-size: 15px; font-weight: 600; }
+    .hint {
+      font-size: 11px;
+      color: #475569;
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 6px;
+      padding: 6px 12px;
+    }
+    #refresh-btn {
+      background: none;
+      border: 1px solid #2d3148;
+      color: #94a3b8;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+    #refresh-btn:hover { border-color: #7c3aed; color: #e2e8f0; }
+    #refresh-btn:disabled { opacity: .5; cursor: default; }
+
+    .columns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .column {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .column-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #2d3148;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .column-title .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .col-todo     .dot { background: #64748b; }
+    .col-progress .dot { background: #f59e0b; }
+    .col-done     .dot { background: #34d399; }
+    .col-todo     .column-title { color: #94a3b8; }
+    .col-progress .column-title { color: #f59e0b; }
+    .col-done     .column-title { color: #34d399; }
+
+    .card-count {
+      margin-left: auto;
+      background: #2d3148;
+      color: #94a3b8;
+      font-size: 10px;
+      padding: 1px 7px;
+      border-radius: 10px;
+    }
+    .card-list { min-height: 48px; }
+    .card {
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      transition: border-color .15s;
+    }
+    .card:hover { border-color: #4c1d95; }
+    .card:last-child { margin-bottom: 0; }
+    .card-id    { font-size: 10px; color: #475569; margin-bottom: 4px; }
+    .card-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; word-break: break-word; }
+    .card-desc  { font-size: 11px; color: #64748b; line-height: 1.5; word-break: break-word; }
+    .card-desc:empty { display: none; }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 0;
+      color: #334155;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .empty-state code {
+      background: #1e293b;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: #7c3aed;
+    }
+
+    #logout-btn {
+      background: none;
+      border: 1px solid #2d3148;
+      color: #94a3b8;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+    #logout-btn:hover { border-color: #7c3aed; color: #e2e8f0; }
+
+    /* ── Filters ── */
+    #filters-bar {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    #search-input {
+      flex: 1;
+      min-width: 160px;
+      padding: 7px 14px;
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    #search-input:focus { border-color: #7c3aed; }
+    #search-input::placeholder { color: #475569; }
+    .filter-select {
+      padding: 7px 10px;
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    .filter-select:focus { border-color: #7c3aed; }
+    .filter-select option { background: #1a1d27; }
+    .filter-limit {
+      width: 72px;
+      padding: 7px 10px;
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 12px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .filter-limit:focus { border-color: #7c3aed; }
+    #reset-filters-btn {
+      background: none;
+      border: 1px solid #2d3148;
+      color: #64748b;
+      font-size: 11px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+      white-space: nowrap;
+    }
+    #reset-filters-btn:hover { border-color: #7c3aed; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>QA Kanban Board</h1>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="auth-status"></span>
+    <button id="refresh-btn" style="display:none" onclick="fetchCards()">↻ Обновить</button>
+    <a href="/static/bug-hunt.html" target="_blank" style="background:none;border:1px solid #2d3148;color:#94a3b8;font-size:11px;padding:5px 12px;border-radius:6px;text-decoration:none;transition:border-color .15s,color .15s;" onmouseover="this.style.borderColor='#7c3aed';this.style.color='#e2e8f0'" onmouseout="this.style.borderColor='#2d3148';this.style.color='#94a3b8'">Баг-хантинг</a>
+    <a href="/static/presentation.html" target="_blank" style="background:none;border:1px solid #2d3148;color:#94a3b8;font-size:11px;padding:5px 12px;border-radius:6px;text-decoration:none;transition:border-color .15s,color .15s;" onmouseover="this.style.borderColor='#7c3aed';this.style.color='#e2e8f0'" onmouseout="this.style.borderColor='#2d3148';this.style.color='#94a3b8'">Презентация</a>
+    <a href="/static/presentation_2.html" target="_blank" style="background:none;border:1px solid #2d3148;color:#94a3b8;font-size:11px;padding:5px 12px;border-radius:6px;text-decoration:none;transition:border-color .15s,color .15s;" onmouseover="this.style.borderColor='#7c3aed';this.style.color='#e2e8f0'" onmouseout="this.style.borderColor='#2d3148';this.style.color='#94a3b8'">Презентация ☀</a>
+    <button id="logout-btn" style="display:none" onclick="logout()">Выйти</button>
+  </div>
+</header>
+
+<!-- Auth panel -->
+<div id="auth-panel">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('login')">Войти</button>
+    <button class="tab-btn" onclick="switchTab('register')">Регистрация</button>
+  </div>
+  <div class="tab-content">
+
+    <div class="tab-pane active" id="pane-login">
+      <p>Карточки создаются через <strong>Postman</strong> — не через UI.<br>
+         Логин нужен только чтобы смотреть результат.</p>
+      <label>Username</label>
+      <input id="login-user" type="text" autocomplete="off" />
+      <label>Password</label>
+      <input id="login-pass" type="password" />
+      <button class="submit-btn" onclick="doLogin()">Войти</button>
+      <div class="form-error" id="login-error"></div>
+    </div>
+
+    <div class="tab-pane" id="pane-register">
+      <p>Создайте свой аккаунт — вы будете видеть только свои карточки.</p>
+      <label>Username</label>
+      <input id="reg-user" type="text" autocomplete="off" />
+      <label>Password</label>
+      <input id="reg-pass" type="password" />
+      <button class="submit-btn" onclick="doRegister()">Зарегистрироваться</button>
+      <div class="form-error" id="reg-error"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Board -->
+<section id="board-section">
+  <div id="filters-bar">
+    <input id="search-input" type="text" placeholder="Поиск по карточкам..." oninput="onSearch(this.value)" />
+    <select class="filter-select" id="filter-status" onchange="applyFilters()">
+      <option value="">Все статусы</option>
+      <option value="todo">To Do</option>
+      <option value="in_progress">In Progress</option>
+      <option value="done">Done</option>
+    </select>
+    <select class="filter-select" id="filter-sort" onchange="applyFilters()">
+      <option value="id">По ID</option>
+      <option value="title">По названию</option>
+      <option value="status">По статусу</option>
+      <option value="created_at">По дате</option>
+    </select>
+    <select class="filter-select" id="filter-order" onchange="applyFilters()">
+      <option value="asc">↑ Ascending</option>
+      <option value="desc">↓ Descending</option>
+    </select>
+    <input class="filter-limit" id="filter-limit" type="number" min="1" max="100" placeholder="Limit" title="Кол-во карточек (1–100)" onchange="applyFilters()" />
+    <button id="reset-filters-btn" onclick="resetFilters()">✕ Сбросить</button>
+  </div>
+  <div class="board-header">
+    <h2 id="board-title">Доска задач</h2>
+    <span class="hint">Новые карточки — только через Postman / API</span>
+  </div>
+  <div class="columns">
+    <div class="column col-todo">
+      <div class="column-title"><span class="dot"></span> To Do <span class="card-count" id="count-todo">0</span></div>
+      <div class="card-list" id="col-todo"></div>
+    </div>
+    <div class="column col-progress">
+      <div class="column-title"><span class="dot"></span> In Progress <span class="card-count" id="count-progress">0</span></div>
+      <div class="card-list" id="col-progress"></div>
+    </div>
+    <div class="column col-done">
+      <div class="column-title"><span class="dot"></span> Done <span class="card-count" id="count-done">0</span></div>
+      <div class="card-list" id="col-done"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const API = '';
+  let token = localStorage.getItem('qa_token');
+  let savedUsername = localStorage.getItem('qa_username');
+
+  if (token) initBoard(savedUsername);
+
+  // ── Tabs ──
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) =>
+      b.classList.toggle('active', (i === 0) === (name === 'login'))
+    );
+    document.getElementById('pane-login').classList.toggle('active', name === 'login');
+    document.getElementById('pane-register').classList.toggle('active', name === 'register');
+    document.getElementById('login-error').textContent = '';
+    document.getElementById('reg-error').textContent = '';
+  }
+
+  // ── Login ──
+  async function doLogin() {
+    const username = document.getElementById('login-user').value.trim();
+    const password = document.getElementById('login-pass').value.trim();
+    document.getElementById('login-error').textContent = '';
+    await authRequest('/auth/login', username, password, 'login-error');
+  }
+
+  // ── Register ──
+  async function doRegister() {
+    const username = document.getElementById('reg-user').value.trim();
+    const password = document.getElementById('reg-pass').value.trim();
+    const errEl = document.getElementById('reg-error');
+    errEl.textContent = '';
+    errEl.style.color = '';
+    if (!username || !password) {
+      errEl.textContent = 'Заполните оба поля';
+      return;
+    }
+    try {
+      const res = await fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Ошибка';
+        return;
+      }
+      errEl.style.color = '#34d399';
+      errEl.textContent = '✓ Аккаунт создан — войдите через вкладку «Войти»';
+      document.getElementById('reg-user').value = '';
+      document.getElementById('reg-pass').value = '';
+    } catch {
+      errEl.textContent = 'Сервер недоступен';
+    }
+  }
+
+  async function authRequest(endpoint, username, password, errorId) {
+    try {
+      const res = await fetch(`${API}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById(errorId).textContent = data.detail || 'Ошибка';
+        return;
+      }
+      token = data.token;
+      localStorage.setItem('qa_token', token);
+      localStorage.setItem('qa_username', username);
+      initBoard(username);
+    } catch {
+      document.getElementById(errorId).textContent = 'Сервер недоступен';
+    }
+  }
+
+  // ── Board ──
+  function initBoard(username) {
+    document.getElementById('auth-panel').style.display = 'none';
+    document.getElementById('board-section').style.display = 'block';
+    document.getElementById('logout-btn').style.display = 'inline-block';
+    document.getElementById('refresh-btn').style.display = 'inline-block';
+    document.getElementById('filters-bar').style.display = 'flex';
+    document.getElementById('board-title').textContent =
+      username ? `Доска: ${username}` : 'Доска задач';
+    document.getElementById('auth-status').innerHTML =
+      `<span class="ok">● ${username ?? 'авторизован'}</span>`;
+    fetchCards();
+  }
+
+  let searchTimer = null;
+
+  function onSearch(value) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => applyFilters(), 300);
+  }
+
+  function applyFilters() {
+    fetchCards();
+  }
+
+  function resetFilters() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('filter-status').value = '';
+    document.getElementById('filter-sort').value = 'id';
+    document.getElementById('filter-order').value = 'asc';
+    document.getElementById('filter-limit').value = '';
+    fetchCards();
+  }
+
+  async function fetchCards() {
+    const btn = document.getElementById('refresh-btn');
+    if (btn) btn.disabled = true;
+    try {
+      const params = new URLSearchParams();
+      const search = document.getElementById('search-input')?.value.trim();
+      const status = document.getElementById('filter-status')?.value;
+      const sort   = document.getElementById('filter-sort')?.value;
+      const order  = document.getElementById('filter-order')?.value;
+      const limit  = document.getElementById('filter-limit')?.value;
+
+      if (search) params.set('search', search);
+      if (status) params.set('status', status);
+      if (sort)   params.set('sort', sort);
+      if (order)  params.set('order', order);
+      if (limit)  params.set('limit', limit);
+
+      const url = `${API}/cards` + (params.toString() ? `?${params}` : '');
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) { logout(); return; }
+      renderBoard(await res.json());
+    } catch {
+      // соединение недоступно — просто ничего не делаем
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderBoard(cards) {
+    const buckets = { todo: [], in_progress: [], done: [] };
+    cards.forEach(c => (buckets[c.status] ?? buckets.todo).push(c));
+
+    render('col-todo',     'count-todo',     buckets.todo,        'POST /cards  →  "status": "todo"');
+    render('col-progress', 'count-progress', buckets.in_progress, 'PATCH /cards/{id}  →  "status": "in_progress"');
+    render('col-done',     'count-done',     buckets.done,        'PATCH /cards/{id}  →  "status": "done"');
+  }
+
+  function render(colId, countId, cards, hint) {
+    document.getElementById(countId).textContent = cards.length;
+    const el = document.getElementById(colId);
+    if (!cards.length) {
+      el.innerHTML = `<div class="empty-state">Пусто<br><code>${hint}</code></div>`;
+      return;
+    }
+    el.innerHTML = cards.map(c => `
+      <div class="card">
+        <div class="card-id">#${c.id}</div>
+        <div class="card-title">${esc(c.title)}</div>
+        <div class="card-desc">${esc(c.description)}</div>
+      </div>`).join('');
+  }
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function logout() {
+    localStorage.removeItem('qa_token');
+    localStorage.removeItem('qa_username');
+    token = null;
+    location.reload();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('pane-login').classList.contains('active')) doLogin();
+      else doRegister();
+    }
+  });
+</script>
+</body>
+</html>
